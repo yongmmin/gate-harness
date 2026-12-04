@@ -1,26 +1,27 @@
 # CLAUDE.md
 
-짧은 지도다. 이 레포는 기존 프론트엔드 레포에 끼워 넣는 게이트 묶음이고, 앱 코드는 없다.
+A short map. This repo is a set of gates to drop into an existing frontend repo. It contains no app code.
 
-## 배치
+## Layout
 
-| 경로 | 두는 것 |
+| Path | What goes there |
 | --- | --- |
-| `scripts/` | 게이트 본체. 순수 함수(`tcCoverage.mjs`, `metrics.mjs`)와 그것을 부르는 CLI. 테스트는 옆의 `*.test.mjs` |
-| `templates/` | 도입하는 레포의 루트에 그대로 복사하는 파일. 워크플로, 설정 예시, `qa.md` 예시 |
-| `.github/workflows/ci.yml` | 이 레포 자신의 CI. `templates/.github/` 의 워크플로는 여기서 실행되지 않는다 |
-| `docs/` | `adopting.md`(넣는 법), `operating.md`(운영), `worklog.md`(만든 경과) |
-| `playground/` | git 제외. 로컬 전용 데모 앱. `docs/adopting.md` 의 절차대로 하네스를 설치해 쓴다 |
+| `scripts/` | The gates. Pure functions (`tcCoverage.mjs`, `metrics.mjs`) and the CLIs that call them. Tests sit next to them as `*.test.mjs` |
+| `templates/` | Files copied as-is to the root of the adopting repo: workflows, example config, an example `qa.md` |
+| `.github/workflows/ci.yml` | This repo's own CI. The workflows under `templates/.github/` do not run here |
+| `docs/` | `adopting.md` (how to add it), `operating.md` (running it), `worklog.md` (how it was built) |
+| `playground/` | Not tracked. A local-only demo app with the harness installed by following `docs/adopting.md` |
 
-## 끝내기 전에
+## Before you finish
 
-- `npm test` 를 통과시킨다. 실패하면 테스트를 지우지 말고 원인을 고친다.
-- `scripts/` 나 `templates/` 를 바꿨으면 `playground/` 에 다시 복사해 `npm run gates` 가 도는지 본다. 복사 명령은 `docs/adopting.md` 에 있다.
-- 게이트의 판정을 바꿨으면 위반을 일부러 만들어 실패하는 것을 확인한다.
+- Make `npm test` pass. If it fails, fix the cause instead of deleting the test.
+- If you changed `scripts/` or `templates/`, copy them into `playground/` again and check that `npm run gates` runs there. The copy commands are in `docs/adopting.md`.
+- If you changed what a gate accepts or rejects, create a violation on purpose and confirm it fails.
 
-## 규칙
+## Rules
 
-- 스크립트는 Node 내장 모듈만 쓴다. 도입하는 레포에 의존성을 늘리지 않는다.
-- 스크립트는 `process.cwd()` 를 레포 루트로 본다. 경로는 `tc.config.json` 으로 받고 하드코딩을 늘리지 않는다.
-- `templates/` 의 파일은 복사된 자리에서 동작해야 한다. 이 레포 안의 경로에 기대지 않는다.
-- 도입 절차가 바뀌면 `docs/adopting.md` 와 README 의 "사용" 을 같이 고친다.
+- Everything tracked in git is written in English: docs, comments, script messages, commit messages.
+- Scripts use only Node built-in modules. Do not add dependencies to the adopting repo.
+- Scripts treat `process.cwd()` as the repo root. Take paths from `tc.config.json` and do not add hardcoded ones.
+- Files in `templates/` must work from where they are copied to. They must not rely on paths inside this repo.
+- If the adoption steps change, update `docs/adopting.md` and "Usage" in the README together.

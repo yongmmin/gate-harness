@@ -1,5 +1,5 @@
 node_modules/
 reports/
 .stryker-tmp/
-# 로컬 전용 데모 앱. 하네스를 설치해 보는 시험대이고 git 에는 올리지 않는다.
+# Local-only demo app. A sandbox for installing the harness; never committed.
 playground/

@@ -1,5 +1,5 @@
 name: Setup
-description: Node(.nvmrc) 설치와 npm ci. 모든 게이트가 같은 방식으로 환경을 만든다.
+description: Installs Node (.nvmrc) and runs npm ci. Every gate builds its environment the same way.
 runs:
   using: composite
   steps:

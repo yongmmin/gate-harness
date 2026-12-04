@@ -1,16 +1,16 @@
-# 게이트의 내용. 여러 레포가 같은 게이트를 쓰려면 이 파일과 actions/setup 을 공용 레포로 옮기고
-# 각 레포의 ci.yml 이 `uses: {org}/{repo}/.github/workflows/frontendGates.yml@v1` 로 호출한다.
-# 그때는 아래의 `uses: ./.github/actions/setup` 도 `{org}/{repo}/.github/actions/setup@v1` 로 바꿔야 한다.
-# 로컬 경로는 호출한 레포의 체크아웃에서 찾기 때문이다.
+# The gates themselves. To share them across repos, move this file and actions/setup to a shared repo
+# and have each repo call it from ci.yml with `uses: {org}/{repo}/.github/workflows/frontendGates.yml@v1`.
+# In that case the `uses: ./.github/actions/setup` lines below must become `{org}/{repo}/.github/actions/setup@v1` too,
+# because a local path is resolved in the calling repo's checkout.
 #
-# job 이름은 브랜치 보호의 필수 체크 이름이 된다(`gates / static` 형태). 바꾸면 보호 설정도 같이 바꾼다.
+# Job names become the required check names in branch protection (as `gates / static`). Renaming one means updating the protection settings.
 name: Frontend gates
 
 on:
   workflow_call:
     inputs:
       mutation-required:
-        description: true 면 mutation score 가 80% 아래일 때 워크플로가 실패한다. 기본은 advisory(요약만 남긴다).
+        description: When true, the workflow fails if the mutation score is below 80%. The default is advisory (summary only).
         type: boolean
         default: false
 
@@ -61,8 +61,8 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          # 바뀐 소스와, 바뀌거나 지워진 테스트의 옆 소스(x.test.ts, x.edge.test.tsx → x.ts)를 대상으로 한다.
-          # 테스트만 약화한 PR 도 그 테스트가 지키던 소스에 mutation 이 돈다.
+          # Targets changed source files, plus the source next to a changed or deleted test (x.test.ts, x.edge.test.tsx → x.ts).
+          # So a PR that only weakens a test still gets mutation on the source that test was guarding.
           files=$(git diff --name-only --diff-filter=AMRD "origin/$BASE_REF...HEAD" -- \
             ':(glob)src/utils/**/*.ts' ':(glob)src/utils/**/*.tsx' \
             ':(glob)src/hooks/**/*.ts' ':(glob)src/hooks/**/*.tsx' |

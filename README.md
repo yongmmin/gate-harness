@@ -1,20 +1,35 @@
 # gate-harness
 
-QA 시트(`qa.md`)의 TC 한 행마다 테스트가 있어야 머지되게 하는 게이트 묶음. 기존 프론트엔드 레포에 스크립트와 워크플로를 복사해 넣어 쓴다. PR 마다 도는 게이트, 매일 밤 도는 검사, 매주 쌓이는 측정, 그리고 그 결과로 게이트를 고쳐 가는 절차까지를 한 묶음으로 담았다.
+**Merge gates that tie every QA test case to a test that actually runs.** A set of scripts and GitHub Actions workflows you copy into an existing frontend repo. A row in your QA sheet (`qa.md`) cannot merge without the test it calls for.
 
-AI 에이전트가 코드를 쓰는 속도가 사람이 확인하는 속도를 넘으면 병목은 QA 로 옮겨 간다. 그리고 에이전트가 쓴 테스트는 쉽게 통과한다. 이 하네스는 그 상황을 전제로 세 가지를 정한다.
+It covers the gates that run on every PR, the checks that run every night, the metrics that pile up every week, and the routine for fixing the gates from those results.
 
-1. **원본은 `qa.md` 하나.** TC 마다 고정 ID 와 검증 방법(`Verify`)을 적는다. unit test, e2e, 에이전트 검증이 모두 같은 TC 를 본다.
-2. **테스트는 기능 PR 안에서.** TC 에 적힌 종류의 테스트가 없으면 CI 가 실패한다. 머지된 뒤에 따로 채우지 않는다.
-3. **테스트가 진짜 검사하는지도 검사한다.** mutation test 가 코드를 일부러 망가뜨려, 통과만 하고 아무것도 검증하지 않는 테스트를 찾는다.
+Built for teams where AI coding agents write code faster than people can check it. When that happens the bottleneck moves to QA, and tests written by an agent pass easily. The harness makes three decisions for that situation.
 
-코드를 쓰고 리뷰하는 쪽은 다루지 않는다. 그건 [review-harness](https://github.com/yongmmin/review-harness) 같은 에이전트 하네스의 일이고, 이 하네스는 누가 어떻게 썼든 레포에 들어오는 변경에 똑같이 걸리는 검사를 맡는다. 리뷰는 읽어야 아는 문제를, 게이트는 매번 같은 답이 나와야 하는 문제를 본다.
+1. **One source of truth: `qa.md`.** Every test case (TC) has a fixed ID and a verification method (`Verify`). Unit tests, e2e tests and agent verification all point at the same TC.
+2. **Tests ship inside the feature PR.** If the kind of test a TC calls for is missing, CI fails. Nothing is filled in after the merge.
+3. **The tests are tested too.** Mutation testing breaks the code on purpose to find tests that pass while verifying nothing.
 
-이 레포에는 앱 코드가 없다. 게이트 본체(`scripts/`)와 도입하는 레포에 복사할 파일(`templates/`)만 있다. 넣는 법은 [docs/adopting.md](docs/adopting.md)에 있다.
+It does not cover writing or reviewing code. That is the job of an agent harness such as [review-harness](https://github.com/yongmmin/review-harness). This one owns the checks that apply the same way to every change entering the repo, whoever wrote it and however. Review covers what you have to read to know; gates cover what must give the same answer every time.
 
-아래의 예시와 수치는 개발할 때 쓴 데모 앱에서 나온 것이다. 위성 근접 통과(conjunction) 목록에 DCA(최근접 거리) 범위 필터를 붙인 Next.js 화면 하나이고 데이터는 전부 가짜다. 그 앱은 로컬 시험대(`playground/`)로만 쓰고 레포에는 넣지 않았다.
+This repo contains no app code, only the gates (`scripts/`) and the files to copy into the adopting repo (`templates/`). See [docs/adopting.md](docs/adopting.md) for how to add it.
 
-## 변경이 지나는 길
+The examples and numbers below come from the demo app used during development: one Next.js screen that lists satellite conjunctions with a DCA (distance of closest approach) range filter, all on fake data. That app is only a local sandbox (`playground/`) and is not in the repo.
+
+## Contents
+
+- [The path a change takes](#the-path-a-change-takes)
+- [From TC to test](#from-tc-to-test)
+- [Gates](#gates)
+- [What runs nightly and weekly](#what-runs-nightly-and-weekly)
+- [Advisory checks on a PR](#advisory-checks-on-a-pr)
+- [The mock app](#the-mock-app)
+- [What mutation testing actually found](#what-mutation-testing-actually-found)
+- [Layout](#layout)
+- [Usage](#usage)
+- [What was verified and what was not](#what-was-verified-and-what-was-not)
+
+## The path a change takes
 
 ```mermaid
 flowchart LR
@@ -29,26 +44,26 @@ flowchart LR
   WEEKLY["Weekly<br/>weekly.yml"] -. "pick one gate to fix" .-> PR
 ```
 
-빠르고 싼 검사를 앞에, 느리고 비싼 검사를 뒤에 둔다.
+Fast, cheap checks come first. Slow, expensive ones come later.
 
-| 단계 | 잡는 것 | 놓치면 |
+| Stage | What it catches | If it is missed |
 | --- | --- | --- |
-| TC | 요구사항 오해, 빠진 경우 | 코드와 테스트가 틀린 기준으로 같이 통과한다 |
-| Implement (로컬 gates) | 타입, lint, import 규칙, 로직 회귀, 테스트 없는 TC | PR 에서 같은 실패를 몇 분 뒤에 본다 |
-| PR | 위와 같은 검사를 깨끗한 환경에서 + 빌드, 아무것도 검증하지 않는 테스트, 바뀐 TC 의 화면 동작(mock) | 기본 브랜치에 섞여 원인 PR 을 찾기 어려워진다 |
-| Deploy | 실제 API 연동, 환경 차이, 기능 사이의 회귀 | 사용자가 먼저 발견한다 |
-| Nightly | PR 예산으로 못 도는 전체 mutation, flaky test | 테스트가 조금씩 썩는다 |
-| Weekly | 어느 단계가 다음 단계로 문제를 흘리는지 | 약한 게이트가 계속 약한 채로 남는다 |
+| TC | Misread requirements, missing cases | Code and tests pass together against the wrong standard |
+| Implement (local gates) | Types, lint, import rules, logic regressions, TCs with no test | The same failure shows up in the PR a few minutes later |
+| PR | The same checks in a clean environment, plus the build, tests that verify nothing, and the UI behaviour of changed TCs (mock) | It lands on the default branch and the PR that caused it gets hard to find |
+| Deploy | Real API integration, environment differences, regressions across features | Users find it first |
+| Nightly | The full mutation run that does not fit the PR budget, flaky tests | The tests rot little by little |
+| Weekly | Which stage leaks problems to the next one | A weak gate stays weak |
 
-## TC 에서 테스트까지
+## From TC to test
 
-데모 앱의 `docs/conjunction/qa.md` 의 한 행:
+One row of the demo app's `docs/conjunction/qa.md`:
 
 | TC ID | Test Steps | Expected Result | Verify |
 | --- | --- | --- | --- |
-| `TC-conjunction-search-dca-range` | DCA min 0.5, max 5 입력 → Search | 그 범위로 목록을 다시 요청한다. **경계값 포함** | `unit, e2e` |
+| `TC-conjunction-search-dca-range` | Enter DCA min 0.5, max 5 → Search | The list is requested again for that range. **Boundaries included** | `unit, e2e` |
 
-이 ID 가 테스트 제목에 그대로 들어간다.
+That ID goes into the test title as written.
 
 ```ts
 // src/utils/conjunction/dcaRange.test.ts
@@ -63,205 +78,207 @@ test('[TC-conjunction-search-dca-range] the DCA filter narrows the list to the r
 });
 ```
 
-`npm run check:tc`(`scripts/checkTcCoverage.mjs`)가 둘을 대조한다. 테스트 쪽은 소스의 글자를 읽지 않고 러너에게 묻는다. unit 은 `npm run test` 가 남긴 Vitest JSON 리포트(실제로 실행된 테스트와 상태), e2e 는 `playwright test --list`(수집된 테스트 목록)를 본다.
+`npm run check:tc` (`scripts/checkTcCoverage.mjs`) compares the two. For the test side it does not read source text; it asks the runner. For unit tests it reads the Vitest JSON report left by `npm run test` (the tests that actually ran, with their status), and for e2e it reads `playwright test --list` (the collected tests).
 
-아래는 `Verify` 가 `unit` 인 TC 를 추가하고, 테스트는 전부 skip 된 형태로만 넣었을 때의 실제 출력이다. 종료 코드는 1 이다.
+Below is the real output after adding a TC whose `Verify` is `unit` and adding its tests only in skipped form. The exit code is 1.
 
 ```
-  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify 에 unit 이 있는데 이 ID 의 unit test 가 없음
-  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: 실행되지 않는 테스트(skip/todo/fixme/fail)는 TC 의 테스트로 인정하지 않음 ("[TC-conjunction-new-thing] matches **/a.ts")
-  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: 실행되지 않는 테스트(skip/todo/fixme/fail)는 TC 의 테스트로 인정하지 않음 ("suite [TC-conjunction-new-thing] inside")
+check:tc failed (3)
+
+  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify lists unit but no unit test has this ID
+  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("[TC-conjunction-new-thing] matches **/a.ts")
+  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("suite [TC-conjunction-new-thing] inside")
 ```
 
-첫 줄은 `it.skip.each`, 둘째 줄은 `describe.skip` 안의 테스트다.
+The second line is an `it.skip.each`, the third a test inside `describe.skip`.
 
-### Verify 값
+### Verify values
 
-| 값 | 확인하는 주체 | 필요한 것 |
+| Value | Who checks | What is required |
 | --- | --- | --- |
-| `unit` | Vitest | `src/**/*.test.ts(x)` 에 이 ID 의 테스트 |
-| `e2e` | Playwright | `e2e/*.spec.ts` 에 이 ID 의 테스트 |
-| `smoke` | Playwright | 제목에 `@smoke` 가 붙은 e2e 테스트. `npm run test:smoke` 로 따로 돈다 |
-| `agent` | 검증 에이전트 | 테스트 없음. 스크립트로 만들기 어려운 화면(3D 등)용 |
-| `manual (사유)` | 사람 | 테스트 없음. 사유가 없으면 실패 |
+| `unit` | Vitest | A test with this ID in `src/**/*.test.ts(x)` |
+| `e2e` | Playwright | A test with this ID in `e2e/*.spec.ts` |
+| `smoke` | Playwright | An e2e test with `@smoke` in its title. Runs separately with `npm run test:smoke` |
+| `agent` | A verification agent | No test. For screens that are hard to script (3D and the like) |
+| `manual (reason)` | A person | No test. Fails without a reason |
 
-그 밖에 막는 것:
+What else it blocks:
 
-- 같은 ID 가 두 번 나옴, ID 형식 오류, 알 수 없는 `Verify` 값, TC 표에 `Verify` 칸이 없음
-- 실행되지 않는 테스트를 TC 의 테스트로 세는 것. unit 은 실행 결과를 보므로 `it.skip`, `it.todo`, `describe.skip`, `it.skip.each`, 반복문 안의 skip 이 모두 걸린다. e2e 는 PR 에서 목록만 보므로 선언 시점에 정해지는 skip(`test.skip('제목', …)`, `test.fixme`, `test.describe.skip`, 파일 범위의 `test.skip(true)`)만 걸린다. 주석이나 문자열 속의 ID 는 러너가 테스트로 수집하지 않으므로 세지 않는다
-- 테스트 제목의 ID 가 `qa.md` 에 없음
-- 표 중간의 빈 줄이나 줄 앞의 `|` 누락으로 TC 표에서 떨어져 나간 TC 행, `TC-ID` 같은 헤더 오타. 조용히 빠뜨리지 않고 실패시킨다
-- TC 가 한 건도 읽히지 않는 `qa.md`
-- 지금의 소스와 맞지 않는 unit 리포트(로컬에서 `check:tc` 만 따로 돌릴 때 해당. 내용이 안 바뀌어도 입력 디렉터리에 파일이 생겼다 지워지면 걸리는데, `npm run test` 를 다시 돌리면 된다): 소스·테스트·`vitest.config.ts` 보다 오래됨, 디스크의 테스트 파일과 리포트의 파일 목록이 다름(삭제된 파일, `include`/`exclude` 로 빠진 파일), 실패한 실행의 리포트
+- The same ID appearing twice, a malformed ID, an unknown `Verify` value, a TC table with no `Verify` column
+- Counting a test that does not run as a TC's test. Unit tests are judged from run results, so `it.skip`, `it.todo`, `describe.skip`, `it.skip.each` and a skip inside a loop are all caught. On a PR, e2e is judged from the listing alone, so only skips fixed at declaration time are caught (`test.skip('title', …)`, `test.fixme`, `test.describe.skip`, a file-level `test.skip(true)`). An ID in a comment or a string is not collected by the runner as a test, so it does not count
+- An ID in a test title that is not in `qa.md`
+- A TC row that fell out of its table because of a blank line inside the table or a missing leading `|`, and header typos such as `TC-ID`. These fail instead of being dropped silently
+- A `qa.md` from which no TC could be read
+- A unit report that does not match the current source (this applies when you run `check:tc` on its own locally; it also trips when a file appears and disappears in an input directory with no content change, and running `npm run test` again clears it): older than the source, tests or `vitest.config.ts`; a file list that differs from the test files on disk (a deleted file, a file dropped by `include`/`exclude`); the report of a failed run
 
-PR 에서 못 잡고 nightly 가 잡는 것:
+What a PR misses and nightly catches:
 
-- Playwright 에서 실행 중에 정해지는 skip: 훅 안의 `test.skip()`, describe 범위의 조건 콜백 `test.skip(({ browserName }) => …)`, 테스트 본문 안의 `test.skip()`. 그리고 `test.fail`. 목록에는 정상 테스트로 나온다. nightly 는 e2e 를 실제로 돌린 뒤 그 결과 리포트로 같은 대조를 다시 한다(`checkTcCoverage.mjs --e2e-report`). PR 에 브라우저를 띄우는 필수 체크를 두지 않으려고 고른 타협이고, 그만큼 하루까지 늦게 드러난다
+- Playwright skips decided at run time: `test.skip()` in a hook, a describe-level condition callback `test.skip(({ browserName }) => …)`, `test.skip()` inside a test body. And `test.fail`. In the listing these look like normal tests. Nightly runs e2e for real and then repeats the same comparison against that run's report (`checkTcCoverage.mjs --e2e-report`). This is a trade-off chosen to avoid a required check that launches a browser on every PR, and it means these show up as much as a day late
 
-어디서도 잡지 못하는 것:
+What nothing catches:
 
-- 본문이 빈 테스트, 단정이 없는 테스트, Vitest 의 `it.fails`. 러너는 통과로 보고한다. 이쪽은 mutation test 가 맡는다
-- ID 는 다른데 같은 동작인 TC, 서로 모순되는 TC 처럼 뜻을 읽어야 하는 문제
+- A test with an empty body, a test with no assertion, Vitest's `it.fails`. The runner reports them as passing. Mutation testing is responsible for these
+- Problems that take reading for meaning, such as two TCs with different IDs for the same behaviour, or TCs that contradict each other
 
-처음에는 소스를 정규식으로 읽었다. 리뷰를 받을 때마다 우회 경로가 나왔고, 고친 정규식이 다시 새 구멍과 오탐을 만들어서 러너 리포트 대조로 바꿨다. 경과는 [docs/worklog.md](docs/worklog.md)에 있다.
+The first version read source with regexes. Every review found another bypass, and each fixed regex opened a new hole or a new false positive, so it was replaced with a comparison against runner reports. The history is in [docs/worklog.md](docs/worklog.md).
 
-## 게이트
+## Gates
 
-`npm run gates` 가 로컬에서 도는 검사이고, CI 는 같은 npm 스크립트를 job 으로 나눠 부른다. 에이전트 규칙에는 "끝내기 전에 `npm run gates`" 한 줄이면 된다. `gates` 에 단계를 추가하면 `frontendGates.yml` 에도 추가해야 한다.
+`npm run gates` is what runs locally, and CI calls the same npm scripts split into jobs. For an agent, one rule is enough: "run `npm run gates` before you finish". When you add a step to `gates`, add it to `frontendGates.yml` as well.
 
-| 게이트 | 명령 | 잡는 것 | CI |
+| Gate | Command | What it catches | In CI |
 | --- | --- | --- | --- |
-| Typecheck | `npm run typecheck` | 타입 오류. mock 응답도 앱의 타입으로 검사된다 | blocking |
-| Lint | `npm run lint` | `console.log`, 미사용 변수, React hooks 규칙 | blocking |
-| Deps | `npm run lint:deps` | 레이어 역참조, 라우트 간 import, 배럴, 순환 | blocking |
-| Unit test | `npm run test` | 로직 회귀 | blocking |
-| TC coverage | `npm run check:tc` | 테스트 없는 TC, `qa.md` 에 없는 ID | blocking |
-| Build | `npm run build` | 빌드 실패 | blocking |
-| Mutation | `npm run test:mutation` | 통과하지만 아무것도 검증하지 않는 테스트 | advisory. PR 은 바뀐 소스와, 바뀐 테스트의 옆 소스만. 살아남은 변형을 job summary 에 적는다 |
-| Changed-TC e2e | `verify.yml` | 건드린 TC 의 화면 동작, mock 앱 기준 | advisory |
-| Full e2e | `postDeploy.yml` | 배포된 서버에서의 전체 시나리오 | 승격 판단의 근거. 배포 시스템과의 연결은 직접 해야 한다 |
+| Typecheck | `npm run typecheck` | Type errors. Mock responses are checked against the app's types too | blocking |
+| Lint | `npm run lint` | `console.log`, unused variables, React hooks rules | blocking |
+| Deps | `npm run lint:deps` | Layer violations, imports across routes, barrels, cycles | blocking |
+| Unit test | `npm run test` | Logic regressions | blocking |
+| TC coverage | `npm run check:tc` | TCs with no test, IDs that are not in `qa.md` | blocking |
+| Build | `npm run build` | Build failures | blocking |
+| Mutation | `npm run test:mutation` | Tests that pass while verifying nothing | advisory. On a PR, only changed source and the source next to changed tests. Surviving mutants go to the job summary |
+| Changed-TC e2e | `verify.yml` | UI behaviour of the touched TCs, against the mock app | advisory |
+| Full e2e | `postDeploy.yml` | Every scenario against the deployed server | The basis for promotion. Wiring it to your deploy system is up to you |
 
-로컬에서 통과해도 CI 에서 다시 돌리는 이유: 로컬 검사는 안 돌리고 올릴 수 있고, 커밋하지 않은 파일에 기대는 경우가 있고, 그사이 기본 브랜치에 들어온 변경과 합친 결과를 봐야 한다. 이 하네스는 git hook 을 넣지 않았다.
+Why CI runs it all again after it passed locally: local checks can be skipped before pushing, a run can depend on uncommitted files, and you need the result of merging with what has landed on the default branch in the meantime. This harness installs no git hooks.
 
-## 밤과 주 단위로 도는 것
+## What runs nightly and weekly
 
-| 주기 | 워크플로 | 하는 일 | 결과 |
+| When | Workflow | What it does | Result |
 | --- | --- | --- | --- |
-| 매일 밤 | `nightly.yml` | 전체 mutation(80% 하한선), unit 5회와 e2e 5회 반복으로 flaky test 탐지, e2e 실행 결과로 TC 대조를 다시 | 실패하면 "Nightly failed" 이슈 |
-| 매주 월요일 | `weekly.yml` | 지난 7일의 PR 과 워크플로 실행 기록 집계 | "Weekly metrics" 이슈에 댓글 |
+| Every night | `nightly.yml` | Full mutation (80% floor), flaky test detection by running unit tests 5 times and e2e 5 times, and the TC comparison again against real e2e results | A "Nightly failed" issue on failure |
+| Every Monday | `weekly.yml` | Aggregates the last 7 days of PRs and workflow runs | A comment on the "Weekly metrics" issue |
 
-주간 측정은 단계마다 "여기서 잡았어야 할 것이 다음 단계로 샌 횟수"를 잰다: 그 주에 열린 PR 의 CI 첫 실행 실패율, `leak:stage` · `leak:prod` 라벨이 붙은 수정 PR, verify 가 시간 제한에 끊긴 횟수, 실패한 밤, PR 리드타임과 수정 요청 횟수. 따로 측정 도구를 두지 않고 GitHub 에 이미 남는 기록을 `gh api` 로 읽는다(`scripts/weeklyMetrics.mjs`). 사람이 손으로 남기는 것은 leak 라벨과 PR 템플릿의 Leak note 한 줄뿐이다.
+The weekly metrics count, per stage, how often something that should have been caught there leaked to the next stage: the first-CI-run failure rate of PRs opened that week, fix PRs labelled `leak:stage` or `leak:prod`, verify runs that hit the timeout, failed nights, PR lead time and the number of changes requested. There is no separate measurement tool. The script reads the records GitHub already keeps through `gh api` (`scripts/weeklyMetrics.mjs`). The only things a person records by hand are the leak labels and one Leak note line in the PR template.
 
-테스트 개수, 커버리지, mutation score 의 상승은 재지 않는다. 그 숫자를 보고 매주 무엇을 하는지, advisory 를 blocking 으로 올리는 조건, 다음에 넣을 만한 게이트는 [docs/operating.md](docs/operating.md)에 적었다.
+The number of tests, coverage and a rising mutation score are not measured. What to do with the numbers each week, the conditions for promoting an advisory check to blocking, and the gates worth adding next are in [docs/operating.md](docs/operating.md).
 
-## PR 의 advisory 검사
+## Advisory checks on a PR
 
-`verify.yml` 이 보는 "건드린 TC"는 diff 의 추가 줄에 ID 가 적힌 TC, 바뀐 테스트 파일의 TC, 바뀐 소스 파일 옆 테스트 파일(`x.ts` → `x.test.ts`)의 TC 다. 옆에 테스트가 없는 파일만 바뀐 PR 은 잡지 못하고, PR 하나에 5건까지만 본다.
+The "touched TCs" that `verify.yml` looks at are: TCs whose ID is on an added line of the diff, TCs in changed test files, and TCs in the test file next to a changed source file (`x.ts` → `x.test.ts`). A PR that only changes files with no test next to them is missed, and at most 5 TCs are checked per PR.
 
-### 규칙은 문서가 아니라 검사 도구에
+### Rules live in the checking tool, not in documents
 
-문장으로 적어 둔 규칙은 사람도 에이전트도 어긴다. import 규칙은 `.dependency-cruiser.cjs` 가 원본이다. `templates/.dependency-cruiser.cjs` 는 `src/app` · `components` · `hooks` · `utils` 배치를 전제로 한 예시이므로 레포의 배치에 맞게 고쳐 쓴다.
+A rule written as a sentence gets broken by people and agents alike. For import rules, `.dependency-cruiser.cjs` is the source of truth. `templates/.dependency-cruiser.cjs` is an example that assumes a `src/app`, `components`, `hooks`, `utils` layout, so rewrite it to fit your repo.
 
-| 규칙 | 내용 |
+| Rule | What it says |
 | --- | --- |
-| `no-circular` | 순환 import 금지 |
-| `no-barrels` | `index.ts` 를 거쳐 import 하지 않는다 |
-| `utils-are-pure` | `src/utils` 는 React, 상태, UI 를 import 하지 않는다 |
-| `state-does-not-import-ui` | `src/hooks` · `store` · `types` · `constants` 는 `src/components` 를 import 하지 않는다 |
-| `no-cross-route-imports` | `src/app/{route}` 는 다른 라우트 폴더를 import 하지 않는다 |
-| `shared-does-not-import-routes` | `src/components` 등 공유 코드는 `src/app` 을 import 하지 않는다 |
-| `src-does-not-import-test` | mock 진입점 하나와 테스트 파일만 `test/` 를 import 한다 |
-| `e2e-is-black-box` | `e2e/` 는 `src` 를 import 하지 않는다. 그래야 같은 스펙이 배포된 서버에서도 돈다 |
+| `no-circular` | No circular imports |
+| `no-barrels` | No importing through `index.ts` |
+| `utils-are-pure` | `src/utils` does not import React, state or UI |
+| `state-does-not-import-ui` | `src/hooks`, `store`, `types` and `constants` do not import `src/components` |
+| `no-cross-route-imports` | `src/app/{route}` does not import another route's folder |
+| `shared-does-not-import-routes` | Shared code such as `src/components` does not import `src/app` |
+| `src-does-not-import-test` | Only the single mock entry point and test files import `test/` |
+| `e2e-is-black-box` | `e2e/` does not import `src`. That is what lets the same specs run against a deployed server |
 
 ```
 error utils-are-pure: src/utils/conjunction/bad.ts → src/components/conjunction/ConjunctionSearch.tsx
 x 1 dependency violations (1 errors, 0 warnings).
 ```
 
-## mock 앱
+## The mock app
 
-하네스에 들어 있지 않고 도입하는 레포가 갖춰야 하는 것이다. `verify.yml` 과 nightly 의 e2e 는 백엔드 없이 뜨는 앱을 전제로 한다. 아래는 데모 앱에서 쓴 방식이다.
+This is not part of the harness. The adopting repo has to provide it. `verify.yml` and the nightly e2e assume an app that starts without a backend. What follows is how the demo app did it.
 
-`npm run dev:mock` 은 unit test 가 쓰는 MSW 핸들러(`test/msw/handlers/`)를 브라우저 Service Worker 로 켠다. 백엔드와 계정 없이 고정 데이터로 앱이 뜨므로 에이전트가 직접 눌러 보며 e2e 를 쓸 수 있고, PR 의 e2e 가 이 앱을 대상으로 돈다.
+`npm run dev:mock` turns on the MSW handlers the unit tests use (`test/msw/handlers/`) as a browser Service Worker. The app starts on fixture data with no backend and no account, so an agent can click through it while writing e2e tests, and the PR e2e runs against it.
 
-같은 e2e 스펙이 mock 앱과 배포된 서버 양쪽에서 돈다(`E2E_BASE_URL` 로 전환). 그래서 단정은 "보이는 모든 행이 범위 안"처럼 데이터에 기대지 않게 쓰고, 고정 데이터에만 맞는 단정은 mock 일 때만 건다.
+The same e2e specs run against both the mock app and a deployed server (switched with `E2E_BASE_URL`). So assertions are written not to depend on the data, such as "every visible row is within the range", and assertions that only hold for the fixture data are applied only under the mock.
 
-mock 이 꺼진 빌드에는 MSW 와 고정 데이터가 들어가지 않는다. `next.config.ts` 가 빌드 시점에 mock 진입 모듈을 빈 대체 모듈로 바꾼다(빌드 산출물에서 고정 데이터 문자열을 검색해 확인). `public/mockServiceWorker.js` 파일 자체는 정적 파일이라 배포에 포함된다. 이 alias 는 Turbopack 설정이라 `next build --webpack` 은 지원하지 않는다(빌드가 실패한다).
+A build with the mock turned off contains neither MSW nor the fixture data. `next.config.ts` swaps the mock entry module for an empty replacement at build time (confirmed by searching the build output for fixture strings). The file `public/mockServiceWorker.js` is a static file and does ship. The alias is Turbopack configuration, so `next build --webpack` is not supported (the build fails).
 
-mock 의 한계는 분명하다. mock 응답이 실제 API 와 다르면 PR 의 검사는 전부 통과한다. 그 차이는 배포 후 전체 e2e 가 잡는다. 게이트 하나로는 전부 잡히지 않는다.
+The limit of a mock is plain. If the mock response differs from the real API, every PR check passes. The full post-deploy e2e catches that difference. No single gate catches everything.
 
-## mutation test 가 실제로 찾은 것
+## What mutation testing actually found
 
-데모 앱과 스크립트의 테스트를 쓴 뒤 `npm run test:mutation` 을 처음 돌렸을 때 점수는 92.31% 였고, 살아남은 변형 중 아래는 실제 빈틈이었다.
+The first `npm run test:mutation` after writing the tests for the demo app and the scripts scored 92.31%, and these surviving mutants were real gaps.
 
-| 살아남은 변형 | 뜻 | 조치 |
+| Surviving mutant | Meaning | Action |
 | --- | --- | --- |
-| `body.every(isConjunction)` → `body.some(...)` | 응답에 잘못된 행이 섞여 있어도 통과한다는 것을 아무 테스트도 보지 않았다 | 정상 행과 잘못된 행이 섞인 응답 테스트 추가 |
-| `input.trim()` → `input` | 공백만 입력하면 열린 경계가 아니라 0 이 되는 회귀를 잡지 못한다 | 공백 입력 테스트 추가 |
-| `headers: { Accept: ... }` → `{}` | 요청 헤더를 아무도 확인하지 않았다 | 헤더와 abort 테스트 추가 |
-| `split(/\r?\n/)` → `split(/\r\n/)` | 스크립트 테스트가 CRLF 입력만 썼다 | LF 입력 테스트 추가 |
+| `body.every(isConjunction)` → `body.some(...)` | No test checked that a response with invalid rows mixed in is rejected | Added a test with valid and invalid rows mixed |
+| `input.trim()` → `input` | The regression where whitespace-only input becomes 0 instead of an open bound would go unnoticed | Added a whitespace input test |
+| `headers: { Accept: ... }` → `{}` | Nobody checked the request headers | Added header and abort tests |
+| `split(/\r?\n/)` → `split(/\r\n/)` | The script tests only used CRLF input | Added an LF input test |
 
-보강 직후 98.22% 였고, 이후 스크립트가 늘어난 뒤의 점수는 96.80% (변형 625개 중 kill 605, 생존 19, 커버리지 없음 1)다. 남은 것은 `null > 5` 가 어차피 false 라서 조건을 지워도 결과가 같은 식의 동치 변형이 대부분이다. 그래서 점수 100% 를 목표로 두지 않고, 점수를 성과 지표로도 쓰지 않는다. 숫자는 에이전트가 쉽게 올릴 수 있다. 쓰는 방법은 "살아남은 변형을 읽고 실제 빈틈인지 판단한다"이고, `scripts/mutationSummary.mjs` 가 그 목록을 CI 의 job summary 에 적는다. 점수는 nightly 에서 80% 하한선으로만 쓴다.
+Right after those additions the score was 98.22%, and later, once the scripts had grown, 96.80% (605 of 625 mutants killed, 19 survived, 1 with no coverage). Most of what remains are equivalent mutants, such as a condition around `null > 5`, which is false either way, so removing it changes nothing. That is why 100% is not a goal and the score is not used as a performance metric. An agent can raise a number easily. The way to use it is "read the surviving mutants and decide whether each is a real gap", and `scripts/mutationSummary.mjs` writes that list to the CI job summary. The score is used only as an 80% floor in nightly.
 
-## 구조
+## Layout
 
 ```
-scripts/                   게이트 본체. 도입하는 레포의 scripts/ 로 복사한다
-  checkTcCoverage.mjs      qa.md ↔ 러너가 보고한 테스트 대조 (CLI)
-  tcCoverage.mjs           위의 순수 함수
-  changedTcIds.mjs         브랜치가 건드린 TC → Playwright --grep 패턴
-  mutationSummary.mjs      살아남은 변형 요약, 점수 하한선
-  metrics.mjs              주간 측정의 순수 함수
-  weeklyMetrics.mjs        GitHub 기록을 읽어 주간 측정 출력, 이슈에 게시
-  *.test.mjs               스크립트 자신의 unit test. 복사하지 않는다
-templates/                 도입하는 레포의 루트에 그대로 복사한다
+scripts/                   The gates. Copied to scripts/ in the adopting repo
+  checkTcCoverage.mjs      Compares qa.md with the tests the runner reports (CLI)
+  tcCoverage.mjs           The pure functions behind it
+  changedTcIds.mjs         TCs the branch touched → a Playwright --grep pattern
+  mutationSummary.mjs      Surviving mutant summary, score floor
+  metrics.mjs              Pure functions for the weekly metrics
+  weeklyMetrics.mjs        Reads GitHub records, prints the weekly metrics, posts to an issue
+  *.test.mjs               The scripts' own unit tests. Not copied
+templates/                 Copied as-is to the root of the adopting repo
   .github/
     workflows/
-      ci.yml               PR 게이트. frontendGates.yml 을 호출만 한다
-      frontendGates.yml    게이트의 내용 (reusable workflow)
-      verify.yml           바뀐 TC 의 e2e 를 mock 앱에서 (advisory)
-      postDeploy.yml       배포 후 전체 e2e (repository_dispatch)
-      nightly.yml          전체 mutation + flaky test 탐지
-      weekly.yml           주간 측정을 이슈 댓글로
+      ci.yml               PR gates. Only calls frontendGates.yml
+      frontendGates.yml    The gates themselves (reusable workflow)
+      verify.yml           e2e for changed TCs on the mock app (advisory)
+      postDeploy.yml       Full e2e after deploy (repository_dispatch)
+      nightly.yml          Full mutation + flaky test detection
+      weekly.yml           Weekly metrics as an issue comment
     actions/setup/         Node + npm ci
-    CODEOWNERS             qa.md 와 고위험 경로는 지정 리뷰어 필수
+    CODEOWNERS             qa.md and high-risk paths need a named reviewer
     pull_request_template.md
-  tc.config.json           check:tc 가 읽는 경로 설정
-  .dependency-cruiser.cjs  import 규칙 예시
-  stryker.config.json      mutation 대상 예시
-  .gitattributes           qa.md 를 union merge 로
-  docs/qa.example.md       TC 표 형식 예시
+  tc.config.json           The paths check:tc reads
+  .dependency-cruiser.cjs  Example import rules
+  stryker.config.json      Example mutation targets
+  .gitattributes           Union merge for qa.md
+  docs/qa.example.md       Example of the TC table format
 docs/
-  adopting.md              기존 레포에 넣는 법
-  operating.md             주간 루프, 게이트를 추가하고 올리는 기준, 다음 후보
-  worklog.md               만들면서 각 단계가 실제로 잡은 것
-.github/workflows/ci.yml   이 레포 자신의 CI. 스크립트의 unit test 만 돈다
-playground/                git 제외. 하네스를 설치해 보는 로컬 데모 앱
+  adopting.md              How to add it to an existing repo
+  operating.md             The weekly loop, when to add or promote a gate, candidates for later
+  worklog.md               What each stage actually caught while this was built
+.github/workflows/ci.yml   This repo's own CI. Runs only the scripts' unit tests
+playground/                Not tracked. A local demo app for trying the install
 ```
 
-`templates/.github/` 의 워크플로는 이 레포에서 실행되지 않는다. 앱이 없으므로 여기 `.github/` 에 두면 전부 실패한다.
+The workflows under `templates/.github/` do not run in this repo. There is no app here, so they would all fail if they sat in `.github/`.
 
-## 사용
+## Usage
 
-기존 레포에 넣는 절차는 [docs/adopting.md](docs/adopting.md)에 있다. 요약하면 `scripts/*.mjs`(테스트 제외)와 `templates/` 의 내용을 복사하고, 워크플로가 부르는 npm 스크립트를 맞추고, 레포의 배치에 맞게 설정 몇 곳을 고친다. 워크플로 파일만으로는 머지가 막히지 않으므로 브랜치 보호 설정도 같이 한다.
+The steps for adding it to an existing repo are in [docs/adopting.md](docs/adopting.md). In short: copy `scripts/*.mjs` (without the tests) and the contents of `templates/`, line up the npm scripts the workflows call, and adjust a few settings to your repo's layout. Workflow files alone do not block a merge, so set up branch protection as well.
 
-도입하는 레포의 전제: Node 22, npm, Vitest, Playwright, 기본 브랜치 `main`. Jest 는 지원하지 않는다.
+What the adopting repo needs: Node 22, npm, Vitest, Playwright, and `main` as the default branch. Jest is not supported.
 
-이 레포 자체를 고칠 때:
+To work on this repo itself:
 
 ```bash
 npm ci
-npm test                # 게이트 스크립트의 unit test
-npm run test:mutation   # 스크립트의 mutation test
+npm test                # unit tests of the gate scripts
+npm run test:mutation   # mutation tests of the scripts
 ```
 
-## 검증한 것과 하지 않은 것
+## What was verified and what was not
 
-아래는 구조를 나누기 전, 데모 앱과 스크립트가 한 레포에 있던 상태에서 확인한 것이다.
+The table below was verified before the split, while the demo app and the scripts lived in one repo.
 
-| 항목 | 상태 |
+| Item | Status |
 | --- | --- |
-| `npm run gates`, `npm run build` | 로컬에서 통과 확인 (Node 22) |
-| unit test 91건(스크립트 53건 포함), e2e 2건(mock 앱, Chromium) | 로컬에서 통과 확인 |
-| `check:tc`, dependency-cruiser 가 위반을 막는 것 | 위반을 일부러 만들어 실패 확인 (위 출력, [worklog](docs/worklog.md)) |
-| mock 이 꺼진 빌드에 고정 데이터가 없는 것 | 빌드 산출물 검색으로 확인 |
-| mutation test | 로컬에서 실행. 96.80% |
-| 주간 측정 | 집계 함수는 unit test. CLI 는 가짜 `gh` 로만 확인했다(페이지 넘김, 403 에서 실패, 이슈 찾기와 게시). 고쳐 쓰기 전 버전은 실제 GitHub 기록을 읽어 표를 냈지만, 지금 버전은 실제 API 응답으로 돌려 보지 못했다 |
-| `templates/.github/` 의 워크플로 6개 | YAML 파싱만 확인. Actions 에서 한 번도 돌지 않았다. 필수 체크 이름도 미확인 |
-| `postDeploy.yml` 의 배포 서버 대상 e2e | 대상 서버가 없어 실행하지 않았다 |
+| `npm run gates`, `npm run build` | Passed locally (Node 22) |
+| 91 unit tests (53 of them for the scripts), 2 e2e tests (mock app, Chromium) | Passed locally |
+| `check:tc` and dependency-cruiser blocking violations | Violations created on purpose and seen to fail (output above, [worklog](docs/worklog.md)) |
+| No fixture data in a build with the mock off | Confirmed by searching the build output |
+| Mutation testing | Run locally. 96.80% |
+| Weekly metrics | The aggregation functions are unit tested. The CLI was only checked with a fake `gh` (paging, failing on 403, finding the issue and posting). The version before the rewrite read real GitHub records and produced a table; the current version has not been run against real API responses |
+| The 6 workflows under `templates/.github/` | YAML parsing only. They have never run in Actions. The required check names are unconfirmed too |
+| e2e against a deployed server in `postDeploy.yml` | Not run. There was no target server |
 
-구조를 나눈 뒤에 다시 확인한 것:
+Verified again after the split:
 
-| 항목 | 상태 |
+| Item | Status |
 | --- | --- |
-| 스크립트의 unit test 53건, mutation test | 이 레포 루트에서 통과 확인. mutation 96.41% (변형 501개 중 483개 탐지) |
-| [docs/adopting.md](docs/adopting.md) 의 복사 명령 | 데모 앱에 그대로 실행해 `gates`(unit 38건, TC 4건 연결)와 `build` 통과 확인. e2e 는 다시 돌리지 못했다 |
-| 기존 레포에 넣는 절차 | 테스트와 CI 가 이미 있는 실제 레포에는 넣어 보지 않았다 |
+| 53 unit tests and mutation tests for the scripts | Passed at the root of this repo. Mutation 96.41% (483 of 501 mutants detected) |
+| The copy commands in [docs/adopting.md](docs/adopting.md) | Run as written on the demo app; `gates` (38 unit tests, 4 TCs linked) and `build` passed. e2e was not run again |
+| Adding it to an existing repo | Not tried on a real repo that already has tests and CI |
 
-만들지 않은 것: OpenAPI 에서 타입을 생성해 mock 을 검사하는 게이트, 겹치거나 모순되는 TC 를 찾는 야간 검사, 운영 오류를 이슈로 잇는 연결. 넣을 근거가 되는 신호와 함께 [docs/operating.md](docs/operating.md)에 후보로 적었다. 에이전트가 구현하고 리뷰하는 흐름은 범위 밖이다.
+Not built: a gate that generates types from OpenAPI and checks the mocks against them, a nightly check for overlapping or contradictory TCs, a link from production errors to issues. They are listed as candidates in [docs/operating.md](docs/operating.md), each with the signal that would justify it. The flow where an agent implements and reviews is out of scope.
 
-TC ID 로 머지를 막는 방식(`check:tc`)은 독자 설계다. 큰 팀의 관행으로 확인하지 못했고 효과를 잰 자료도 없다. 이 구조가 다른 방식보다 낫다는 측정도 없다. 확인한 것은 각 게이트가 의도한 종류의 문제를 실제로 막는다는 것까지다. 만드는 동안 어느 단계가 무엇을 잡았는지는 [docs/worklog.md](docs/worklog.md) 에 적었다.
+Blocking a merge on TC IDs (`check:tc`) is this project's own design. It was not confirmed as a practice of large teams, and there is no data measuring its effect. Nor is there a measurement showing this setup beats another approach. What was verified is that each gate does block the kind of problem it was meant to. What each stage caught during the build is in [docs/worklog.md](docs/worklog.md).
 
-## 확인한 버전
+## Versions checked
 
-Node 22 · Vitest 5.1 · Playwright 1.65 · Stryker 10.1 · dependency-cruiser 18.9 · MSW 3.0 · Next.js 16.5 (데모 앱)
+Node 22 · Vitest 5.1 · Playwright 1.65 · Stryker 10.1 · dependency-cruiser 18.9 · MSW 3.0 · Next.js 16.5 (demo app)

@@ -1,86 +1,86 @@
-# 운영: 게이트를 계속 고쳐 가는 법
+# Operating: how to keep fixing the gates
 
-게이트는 한 번 깔고 끝나는 것이 아니다. 어느 단계가 약한지는 미리 알 수 없으므로, 재면서 고친다.
-이 문서는 무엇이 언제 돌고, 그 결과를 보고 사람이 무엇을 하는지를 적는다.
+Gates are not installed once and left alone. You cannot know in advance which stage is weak, so you measure and fix.
+This document says what runs when, and what people do with the results.
 
-## 무엇이 언제 도는가
+## What runs when
 
-| 주기 | 워크플로 | 하는 일 | 결과가 가는 곳 |
+| When | Workflow | What it does | Where the result goes |
 | --- | --- | --- | --- |
-| PR 마다 | `ci.yml` | typecheck, lint, deps, unit, TC coverage, build | 필수 체크. 빨가면 머지 불가 |
-| PR 마다 | `ci.yml` 의 mutation | 바뀐 소스에 mutation | job summary. 막지 않는다 |
-| PR 마다 | `verify.yml` | 건드린 TC 의 e2e 를 mock 앱에서 | 체크 하나. 막지 않는다 |
-| 배포 후 | `postDeploy.yml` | 배포된 서버에 전체 e2e | 실행 결과. 승격 판단의 근거 |
-| 매일 밤 | `nightly.yml` | 전체 mutation, 같은 테스트 5회 반복(flaky 탐지), e2e 실행 결과로 TC 대조 | 실패하면 "Nightly failed" 이슈 |
-| 매주 월요일 | `weekly.yml` | 지난 7일의 기록을 집계 | "Weekly metrics" 이슈의 댓글 |
+| Every PR | `ci.yml` | typecheck, lint, deps, unit, TC coverage, build | Required checks. Red means no merge |
+| Every PR | mutation in `ci.yml` | Mutation on changed source | Job summary. Blocks nothing |
+| Every PR | `verify.yml` | e2e for the touched TCs, on the mock app | One check. Blocks nothing |
+| After deploy | `postDeploy.yml` | Full e2e against the deployed server | The run result. The basis for promotion |
+| Every night | `nightly.yml` | Full mutation, the same tests 5 times (flaky detection), TC comparison against real e2e results | A "Nightly failed" issue on failure |
+| Every Monday | `weekly.yml` | Aggregates the last 7 days of records | A comment on the "Weekly metrics" issue |
 
-## 주간 측정이 재는 것
+## What the weekly metrics measure
 
-각 단계에서 잡았어야 할 것이 다음 단계로 얼마나 샜는지를 잰다.
+They measure how much of what each stage should have caught leaked to the next stage.
 
-| 지표 | 높으면 의심할 것 |
+| Metric | If it is high, suspect |
 | --- | --- |
-| 그 주에 열린 PR 의 CI 첫 실행 실패율 | 로컬에서 `npm run gates` 를 안 돌리고 올린다. 또는 로컬과 CI 의 환경이 다르다 |
-| `leak:stage` 건수 | PR 게이트가 놓치는 종류의 문제가 있다. mock 과 실제 API 의 차이가 흔한 원인이다 |
-| `leak:prod` 건수 | 배포 후 e2e 가 그 시나리오를 보지 않는다 |
-| verify 가 시간 제한에 끊긴 횟수 | 범위(PR 당 5건)가 크거나 mock 앱이 느리게 뜬다 |
-| 실패한 밤 | flaky test 가 생겼거나 mutation score 가 하한선 아래로 내려갔다 |
-| PR 리드타임, 수정 요청 횟수 | 게이트가 사람의 시간을 줄이고 있는지 보는 전체 지표 |
+| First CI run failure rate of PRs opened that week | People push without running `npm run gates` locally. Or local and CI environments differ |
+| `leak:stage` count | There is a kind of problem the PR gates miss. A gap between the mock and the real API is a common cause |
+| `leak:prod` count | The post-deploy e2e does not cover that scenario |
+| verify runs that hit the timeout | The scope (5 TCs per PR) is too large, or the mock app is slow to start |
+| Failed nights | A flaky test appeared, or the mutation score dropped below the floor |
+| PR lead time, changes requested | The overall metrics for whether the gates are saving people time |
 
-숫자를 읽기 전에 알아야 할 정의:
+Definitions to know before reading the numbers:
 
-- CI 첫 실행: 그 주에 열린 PR 마다, 열린 뒤 가장 먼저 끝까지 돈(success · failure · timed_out) `ci.yml` 실행 하나. 그 전에 열린 PR 에 올린 push 는 세지 않는다. 새 push 로 취소된 실행은 건너뛴다.
-- 다시 돌린 실행(re-run)은 첫 시도의 결과가 API 에 남지 않아서 실패로 센다. 성공한 실행을 일부러 다시 돌렸다면 과대 계상된다. 추정이지 사실이 아니다.
-- verify 와 nightly 의 분모는 판정이 난 실행만이다. 취소되거나 건너뛴 실행(draft PR 등)은 뺀다.
-- 창은 UTC 자정 기준 7일이다. 스케줄이 늦게 돌아도 주 사이에 겹치거나 비는 날이 없다.
-- API 가 오류를 내면 스크립트가 실패하고 댓글을 남기지 않는다. 워크플로 파일이 아직 없는 경우(404)만 0건으로 본다. 빈 표와 "읽지 못함"을 구분하기 위해서다.
+- First CI run: for each PR opened that week, the one `ci.yml` run that first ran to completion (success, failure, timed_out) after it opened. A push to a PR opened earlier is not counted. A run cancelled by a new push is skipped.
+- A re-run leaves no record of its first attempt in the API, so it counts as a failure. If a successful run was re-run on purpose, it is overcounted. It is an estimate, not a fact.
+- The denominator for verify and nightly is only the runs that reached a verdict. Cancelled or skipped runs (draft PRs and so on) are left out.
+- The window is 7 days aligned to UTC midnight. Even if the schedule runs late, no day overlaps or goes missing between weeks.
+- If the API returns an error, the script fails and posts no comment. Only a workflow file that does not exist yet (404) counts as 0. This keeps an empty table apart from "could not read".
 
-재지 않는 것: 테스트 개수, 커버리지, mutation score 의 상승. 에이전트가 쉽게 올릴 수 있는 숫자라 좋아져도 의미가 없다. mutation score 는 하한선으로만 쓴다.
+What is not measured: the number of tests, coverage, a rising mutation score. An agent can raise those numbers easily, so an improvement means nothing. The mutation score is used only as a floor.
 
-`leak:stage`, `leak:prod` 는 사람이 붙이는 라벨이다. 다음 단계로 샌 버그를 고치는 PR 에 붙이고, PR 템플릿의 Leak note(어디서 발견됐나, 어디서 잡았어야 했나, 어느 게이트를 고칠 것인가)를 채운다. 이 한 줄이 없으면 측정은 건수만 알고 원인을 모른다.
+`leak:stage` and `leak:prod` are labels a person adds. Put them on the PR that fixes a bug that leaked to the next stage, and fill in the Leak note in the PR template (where it was found, where it should have been caught, which gate to fix). Without that one line, the metrics know the count and not the cause.
 
-### 이 측정으로 알 수 없는 것
+### What these metrics cannot tell you
 
-작은 팀에서는 한 주의 건수가 한 자리다. 비율은 한두 건에 크게 흔들리므로 표는 항상 분자와 분모를 같이 적는다. 같은 기간에 팀, 모델, 코드베이스가 같이 바뀌므로 "이 게이트 덕분에 줄었다"는 증명되지 않는다. 알 수 있는 것은 "도입 전보다 나아졌는가"와 "어느 단계가 약한가"까지다. 그래서 도입 전 2주의 숫자를 먼저 재 둔다(`node scripts/weeklyMetrics.mjs --days 14`).
+In a small team a week's counts are single digits. A ratio swings widely on one or two cases, so the table always shows the numerator and denominator. The team, the model and the codebase all change over the same period, so "it went down because of this gate" is never proven. What you can learn is "is it better than before adoption" and "which stage is weak". That is why you measure the 2 weeks before adoption first (`node scripts/weeklyMetrics.mjs --days 14`).
 
-## 매주 하는 일
+## What to do every week
 
-1. **모은다.** "Weekly metrics" 의 새 댓글, 그 주의 Leak note, nightly 이슈, 리뷰에서 반복해서 나온 지적.
-2. **하나를 고른다.** 가장 많이 반복된 문제 하나. 여러 개를 같이 고치면 무엇이 효과였는지 알 수 없다.
-3. **고치거나 기다린다.** 근거가 한두 건이면 고치지 않고 한 주 더 쌓는다.
-4. **확인한다.** 고친 게이트가 그 문제를 실제로 막는지, 문제를 일부러 다시 만들어 실패하는 것을 본다.
+1. **Collect.** The new comment on "Weekly metrics", that week's Leak notes, nightly issues, and points that kept coming up in review.
+2. **Pick one.** The single problem that repeated most. Fixing several at once leaves you unable to tell which fix worked.
+3. **Fix or wait.** If the evidence is one or two cases, do not fix it; collect another week.
+4. **Confirm.** Check that the fixed gate really blocks the problem: recreate the problem on purpose and watch it fail.
 
-고칠 때의 우선순위: 문장으로 적은 규칙보다 검사 도구의 규칙이 낫다. "이 폴더에서 저 폴더를 import 하지 않는다"는 문서에 쓰는 것보다 `.dependency-cruiser.cjs` 에 넣는 편이 확실하다.
+Priority when fixing: a rule in a checking tool beats a rule written as a sentence. "This folder does not import from that folder" is more reliable in `.dependency-cruiser.cjs` than in a document.
 
-## 게이트를 추가하거나 올릴 때
+## Adding a gate or promoting one
 
-새 검사는 advisory 로 시작한다. blocking 으로 올리는 조건:
+A new check starts as advisory. The conditions for promoting it to blocking:
 
-- 2주 이상 돌려 오탐(멀쩡한 변경을 막은 경우)을 셌고, 그 수가 팀이 받아들일 만하다.
-- blocking 게이트 전체가 10분 안에 끝난다.
-- 실패 메시지만 읽고 무엇을 고칠지 알 수 있다.
-- 우회 경로를 직접 찾아봤다. 이 하네스의 `check:tc` 는 세 번의 리뷰에서 매번 우회 경로가 나왔다([worklog](worklog.md)).
+- It ran for 2 weeks or more, false positives (a sound change that was blocked) were counted, and the team can accept the number.
+- All blocking gates together finish within 10 minutes.
+- The failure message alone tells you what to fix.
+- You looked for bypass paths yourself. In this harness, `check:tc` had a bypass path found in each of three reviews ([worklog](worklog.md)).
 
-추가할 때 손대는 곳:
+What to touch when adding one:
 
-1. `package.json` 에 npm 스크립트를 만든다. 로컬과 CI 가 같은 명령을 부르게 한다.
-2. 로컬에서도 돌아야 하면 `gates` 스크립트에 넣는다.
-3. `.github/workflows/frontendGates.yml` 에 step 이나 job 으로 넣는다. advisory 면 `continue-on-error: true`.
-4. blocking 으로 올릴 때 브랜치 보호의 필수 체크에 job 이름을 추가한다. 워크플로 파일만으로는 머지가 막히지 않는다.
-5. 위반을 일부러 만들어 실패하는 것을 확인하고, 게이트 스크립트 자체에도 unit test 와 mutation 을 건다.
+1. Add an npm script to `package.json`, so local and CI call the same command.
+2. If it should run locally too, add it to the `gates` script.
+3. Add it to `.github/workflows/frontendGates.yml` as a step or a job. If advisory, `continue-on-error: true`.
+4. When promoting to blocking, add the job name to the required checks in branch protection. Workflow files alone do not block a merge.
+5. Create a violation on purpose and confirm it fails, and put unit tests and mutation on the gate script itself.
 
-## 다음에 넣을 만한 것
+## Candidates for later
 
-측정에서 근거가 나왔을 때 넣는다. 순서는 정해진 것이 아니다.
+Add these when the metrics give a reason. The order is not fixed.
 
-| 후보 | 넣는 근거가 되는 신호 |
+| Candidate | The signal that justifies it |
 | --- | --- |
-| OpenAPI 에서 타입을 생성해 mock 응답을 검사 | `leak:stage` 의 원인이 "mock 과 실제 API 가 다름"으로 반복된다 |
-| mutation 을 blocking 으로 | 살아남은 변형 요약이 실제 빈틈을 꾸준히 찾고, 동치 변형으로 인한 오탐이 적다 |
-| `test/` 가 바뀌면 e2e 전체를 PR 에서 실행 | mock 핸들러나 고정 데이터 변경이 배포 후에야 걸린다 |
-| 겹치거나 모순되는 TC 를 찾는 야간 검사 | `qa.md` 가 커져 같은 동작의 TC 가 여러 ID 로 생긴다. 뜻을 읽어야 하므로 에이전트가 필요하다 |
-| 운영 오류를 이슈로 연결 | `leak:prod` 가 사용자 제보로만 발견된다 |
+| Generate types from OpenAPI and check mock responses against them | The cause of `leak:stage` keeps being "the mock and the real API differ" |
+| Mutation as blocking | The surviving-mutant summary keeps finding real gaps, and false positives from equivalent mutants are few |
+| Run the full e2e on a PR when `test/` changes | Changes to mock handlers or fixture data are only caught after deploy |
+| A nightly check for overlapping or contradictory TCs | `qa.md` has grown and the same behaviour has TCs under several IDs. It takes reading for meaning, so it needs an agent |
+| Linking production errors to issues | `leak:prod` is only ever found through user reports |
 
-## 이 하네스가 다루지 않는 것
+## What this harness does not cover
 
-코드를 쓰고 리뷰하는 쪽이다. 에이전트에게 구현을 맡기고 다른 에이전트가 커밋 전에 리뷰하는 흐름은 [review-harness](https://github.com/yongmmin/review-harness) 같은 도구의 일이다. 이 하네스는 누가 어떻게 썼든 레포에 들어오는 변경에 똑같이 걸리는 검사와, 그 검사를 계속 고쳐 가는 주기를 맡는다. 둘은 잡는 문제가 다르다. 리뷰는 읽어야 아는 문제를, 게이트는 매번 같은 답이 나와야 하는 문제를 본다.
+Writing and reviewing code. A flow where an agent implements and another agent reviews before commit is the job of a tool like [review-harness](https://github.com/yongmmin/review-harness). This harness covers the checks that apply the same way to every change entering the repo, whoever wrote it and however, and the cycle for improving those checks. The two catch different problems. Review covers what you have to read to know; gates cover what must give the same answer every time.

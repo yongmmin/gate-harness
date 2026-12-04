@@ -1,228 +1,230 @@
-# Worklog: 이 레포를 만들면서 각 단계가 잡은 것
+# Worklog: what each stage caught while this repo was built
 
-> 이 기록은 데모 앱과 게이트 스크립트가 한 레포에 있던 때에 쓴 것이다. 지금 레포에는 게이트 본체만 있고, 아래에 나오는 `src/` · `test/` · `e2e/` · `docs/conjunction/` 은 레포에 넣지 않은 데모 앱의 경로다.
+> This log was written when the demo app and the gate scripts lived in one repo. The repo now holds only the gates. The paths `src/`, `test/`, `e2e/` and `docs/conjunction/` below belong to the demo app, which is not in the repo.
+>
+> It was written in Korean and translated. The script messages were translated at the same time, so the quoted output below shows the English wording rather than the literal text printed at the time.
 
-이 템플릿이 주장하는 흐름(TC → 구현 → gates → mutation → 분리된 검증)을 템플릿 자신에게 적용한 기록이다. 사례 하나이고 비교 대상이 없으므로 "이 방식이 낫다"의 근거는 아니다. 보여주는 것은 단계마다 잡는 문제의 종류가 달랐다는 것이다.
+This is a record of applying the flow this harness argues for (TC → implement → gates → mutation → separate verification) to the harness itself. It is one case with nothing to compare against, so it is not evidence that this approach is better. What it shows is that each stage caught a different kind of problem.
 
-구현, 테스트, 리뷰는 AI 코딩 에이전트(Claude Code)가 했고, 설계와 범위 결정은 사람이 했다. 아래 수치와 출력은 전부 로컬(Node 22)에서 실제로 실행한 결과다.
+Implementation, tests and reviews were done by an AI coding agent (Claude Code). Design and scope decisions were made by a person. Every number and output below comes from a real local run (Node 22).
 
-## 순서
+## Sequence
 
-| # | 단계 | 한 일 | 결과 |
+| # | Stage | What was done | Result |
 | --- | --- | --- | --- |
-| 1 | 설계 | 단계별 검증, `Verify` 값, 게이트 목록, 폴더 규칙을 문서로 정함 | 구현 범위를 "AI 가 필요 없는 게이트 + mock 앱 + e2e + mutation"으로 자름 |
-| 2 | TC | `docs/conjunction/qa.md` 에 TC 4건 작성 | 경계 포함 여부, 빈 입력, 요청 실패를 Expected Result 에 명시 |
-| 3 | 구현 | 앱, MSW 핸들러, unit test, e2e, `checkTcCoverage` | 아래 "gates 가 잡은 것" |
-| 4 | mock 앱 + e2e | `dev:mock` 을 띄워 Playwright 로 확인 | 아래 "e2e 가 잡은 것" |
-| 5 | mutation | Stryker 전체 실행 | 92.31%. 아래 "mutation 이 잡은 것" |
-| 6 | 분리된 리뷰 | 구현한 세션과 별개의 에이전트가 코드만 받아 리뷰. 우회 입력을 직접 만들어 실행 | Critical 2, Warning 8. 아래 "리뷰가 잡은 것" |
-| 7 | 수정과 재검증 | 리뷰어의 우회 입력을 다시 넣어 막히는지 확인 | unit 71건, e2e 2건, mutation 97.87% |
-| 8 | 수정에 대한 두 번째 리뷰 | 7번의 수정 커밋만 다시 리뷰 | Critical 1, Warning 5. 아래 "두 번째 리뷰가 잡은 것" |
-| 9 | 수정과 재검증 | 같은 방식 | unit 78건, e2e 2건, mutation 96.67% |
-| 10 | 세 번째 리뷰 | 9번의 수정 커밋만 리뷰. 범위를 "조용히 통과시키는 경로"와 실제로 걸릴 오탐으로 좁힘 | Critical 2, Warning 3. 아래 "세 번째 리뷰와 접근 변경" |
-| 11 | 접근 변경 | 정규식 수정을 그만두고 러너 리포트 대조로 교체 | 세 번의 리뷰에서 나온 우회 입력을 전부 다시 넣어 확인 |
-| 12 | 범위 재조정 | 에이전트 프롬프트 제거, 주간 측정과 운영 문서 추가 | unit 86건, e2e 2건, mutation 96.05% |
-| 13 | 네 번째 리뷰와 수정 | 12번의 커밋만 리뷰. 같은 범위(조용한 통과, 오탐, 측정의 정의, 문서의 과장) | Critical 1, Warning 6. 아래 "네 번째 리뷰". 수정 뒤 unit 91건, mutation 96.80% |
+| 1 | Design | Wrote down the per-stage verification, the `Verify` values, the list of gates and the folder rules | Cut the scope to "gates that need no AI + mock app + e2e + mutation" |
+| 2 | TC | Wrote 4 TCs in `docs/conjunction/qa.md` | Expected Result states boundary inclusion, empty input and request failure |
+| 3 | Implement | App, MSW handlers, unit tests, e2e, `checkTcCoverage` | See "What the gates caught" |
+| 4 | Mock app + e2e | Started `dev:mock` and checked it with Playwright | See "What build and e2e caught" |
+| 5 | Mutation | Full Stryker run | 92.31%. See "What mutation caught" |
+| 6 | Separate review | An agent separate from the implementing session reviewed the code alone. It wrote bypass inputs and ran them | 2 Critical, 8 Warning. See "What the separate review caught" |
+| 7 | Fix and re-verify | Fed the reviewer's bypass inputs back in to confirm they are blocked | 71 unit tests, 2 e2e, mutation 97.87% |
+| 8 | Second review, of the fixes | Reviewed only the fix commit from step 7 | 1 Critical, 5 Warning. See "What the second review caught" |
+| 9 | Fix and re-verify | Same method | 78 unit tests, 2 e2e, mutation 96.67% |
+| 10 | Third review | Reviewed only the fix commit from step 9. Scope narrowed to "paths that pass silently" and false positives that would really be hit | 2 Critical, 3 Warning. See "The third review and the change of approach" |
+| 11 | Change of approach | Stopped patching regexes and switched to comparing against runner reports | Re-ran every bypass input from the three reviews |
+| 12 | Scope adjustment | Removed the agent prompts, added weekly metrics and the operating doc | 86 unit tests, 2 e2e, mutation 96.05% |
+| 13 | Fourth review and fixes | Reviewed only the commit from step 12. Same scope (silent passes, false positives, metric definitions, overstated docs) | 1 Critical, 6 Warning. See "The fourth review". After fixes: 91 unit tests, mutation 96.80% |
 
-## gates 가 잡은 것 (구현 중, 몇 초)
+## What the gates caught (during implementation, in seconds)
 
-- **typecheck**: MSW 3 에서 `onUnhandledRequest` 옵션이 `onUnhandledFrame` 으로 바뀌어 있었다. 기억에 기대 쓴 코드를 타입이 막았다.
-- **unit test**: 로딩 상태를 확인하는 테스트 하나가 틀린 단정이었다. `findByRole('status')` 는 로딩 문구에서 바로 resolve 되므로 건수 문구를 기다리지 않는다.
+- **typecheck**: In MSW 3 the `onUnhandledRequest` option had been renamed `onUnhandledFrame`. Code written from memory was stopped by the types.
+- **unit test**: One test that checked the loading state had a wrong assertion. `findByRole('status')` resolves on the loading text right away, so it does not wait for the count text.
 
-## build 와 e2e 가 잡은 것 (unit test 는 전부 통과한 상태에서)
+## What build and e2e caught (with every unit test passing)
 
-- **build**: `msw/browser` 는 Node 조건에서 resolve 되지 않는다. 클라이언트 컴포넌트도 SSR 번들에 들어가므로 빌드가 실패했다. 워커를 `ssr: false` 동적 import 로만 불러오게 바꿨다.
-- **e2e**: 화면에 "Mock API failed to start." 만 떴다. React StrictMode 가 effect 를 두 번 실행해 워커를 두 번 시작한 것이다. 시작을 한 번으로 묶었다(`test/msw/browser.ts`).
+- **build**: `msw/browser` does not resolve under the Node condition. Client components go into the SSR bundle too, so the build failed. The worker is now loaded only through an `ssr: false` dynamic import.
+- **e2e**: The page showed only "Mock API failed to start." React StrictMode ran the effect twice and started the worker twice. The start is now collapsed into one (`test/msw/browser.ts`).
 
-둘 다 jsdom 에서 도는 unit test 로는 나오지 않는 문제다.
+Neither problem shows up in unit tests running in jsdom.
 
-## mutation 이 잡은 것 (gates, build, e2e 가 전부 초록인 상태에서)
+## What mutation caught (with gates, build and e2e all green)
 
-| 살아남은 변형 | 비어 있던 것 |
+| Surviving mutant | What was not covered |
 | --- | --- |
-| `body.every(isConjunction)` → `some` | 정상 행과 잘못된 행이 섞인 응답 |
-| `input.trim()` → `input` | 공백만 입력했을 때 열린 경계가 아니라 0 이 되는 회귀 |
-| `headers: { Accept }` → `{}` | 요청 헤더 |
-| `split(/\r?\n/)` → `split(/\r\n/)` | 스크립트 테스트가 CRLF 입력만 썼음 |
-| `/^([a-z0-9]+)…$/` 의 `^` · `$` 제거 | `Verify` 토큰이 통째로 일치하는지 |
+| `body.every(isConjunction)` → `some` | A response that mixes valid and invalid rows |
+| `input.trim()` → `input` | The regression where whitespace-only input becomes 0 instead of an open bound |
+| `headers: { Accept }` → `{}` | Request headers |
+| `split(/\r?\n/)` → `split(/\r\n/)` | The script tests only used CRLF input |
+| `^` and `$` removed from `/^([a-z0-9]+)…$/` | Whether a `Verify` token matches as a whole |
 
-테스트를 보강해 98.22% 가 됐다. 남은 변형은 `null > 5` 가 어차피 false 인 식의 동치 변형이 대부분이었다.
+Adding tests brought the score to 98.22%. Most of what remained were equivalent mutants, such as a condition around `null > 5`, which is false either way.
 
-## 분리된 리뷰가 잡은 것 (mutation 98% 인 상태에서)
+## What the separate review caught (at 98% mutation)
 
-구현자는 자기 테스트가 통과하는 입력만 생각했다. 리뷰어는 게이트를 우회하는 입력을 만들어 돌렸다.
+The implementer only thought about inputs its own tests passed. The reviewer wrote inputs that bypass the gates and ran them.
 
-| 지적 | 재현 | 조치 |
+| Finding | Reproduction | Action |
 | --- | --- | --- |
-| `check:tc` 가 주석 속 ID, `it.skip`, `it.todo`, `test.fixme` 를 테스트로 셈 | 테스트 없는 TC 를 추가하고 주석 한 줄만 넣으면 통과 | 주석 줄 제외, skip 된 참조는 오류. 빈 본문 테스트는 여전히 통과하며 README 에 한계로 명시 |
-| 표 형식이 조금 다르면 TC 가 조용히 빠짐 | 헤더 `TC-ID`, 표 중간 빈 줄, 줄 앞 `\|` 누락 | TC 행처럼 생겼는데 읽히지 않은 줄을 오류로. TC 0건인 파일도 오류 |
-| mutation 이 생존 변형이 있어도 항상 exit 0 | 테스트를 skip 하고 Stryker 실행 | `mutationSummary.mjs` 로 생존 변형을 job summary 에 적고, nightly 는 80% 하한선 |
-| `verify.yml` 이 소스만 바꾼 PR 에서 아무것도 안 돌림 | `dcaRange.ts` 만 수정하면 패턴이 빈 문자열 | 바뀐 파일 옆 테스트의 TC 까지 포함, `qa.md` 에 있는 ID 만 남김 |
-| README 의 필수 체크 이름이 실제와 다름 | reusable workflow 는 `gates / static` 으로 보고 | job 이름 단순화, README 수정. Actions 에서의 확인은 남음 |
-| PR mutation 의 변경 파일 탐지가 폴더 최상위 파일을 놓침 | git pathspec 의 `**/` | `:(glob)` 사용 |
-| mock 코드와 고정 데이터가 프로덕션 번들에 들어감 | 빌드 산출물에서 고정 데이터 문자열 검색 | 빌드 시점 alias 로 대체 모듈 연결. 재검색으로 0건 확인 |
-| `postDeploy.yml` 이 배포된 커밋이 아닌 HEAD 의 스펙으로 돌고 결과를 돌려주지 않음 | 코드 근거 | `client_payload.sha` 로 체크아웃, 문서의 주장을 낮춤 |
-| 구분 행 `\|-\|-\|`, 코드펜스 안의 표에서 오탐 | 실행 | 정규식 수정, 코드펜스 건너뜀(이 수정이 새 구멍을 만들었다. 아래) |
-| TC 의 Expected Result 중 일부를 어떤 테스트도 단정하지 않음 | 음수 입력 문구, 잘못된 200 응답의 화면 | 컴포넌트 테스트 추가 |
+| `check:tc` counted IDs in comments, `it.skip`, `it.todo` and `test.fixme` as tests | Add a TC with no test, add one comment line, and it passes | Comment lines excluded; a skipped reference is an error. An empty-body test still passes and the README states it as a limit |
+| A slightly different table format dropped TCs silently | Header `TC-ID`, a blank line inside the table, a missing leading `\|` | A line that looks like a TC row but was not read is an error. So is a file with 0 TCs |
+| Mutation always exited 0, even with surviving mutants | Skip a test and run Stryker | `mutationSummary.mjs` writes surviving mutants to the job summary; nightly has an 80% floor |
+| `verify.yml` ran nothing on a PR that only changed source | Editing only `dcaRange.ts` gave an empty pattern | TCs from the test next to a changed file are included; only IDs that exist in `qa.md` are kept |
+| The required check names in the README did not match reality | A reusable workflow reports as `gates / static` | Job names simplified, README fixed. Confirming it in Actions remains to be done |
+| Changed-file detection for PR mutation missed files at the top of a folder | `**/` in a git pathspec | Use `:(glob)` |
+| Mock code and fixture data ended up in the production bundle | Search the build output for a fixture string | A build-time alias points to a replacement module. A second search confirmed 0 hits |
+| `postDeploy.yml` ran the specs at HEAD rather than at the deployed commit, and did not report back | From the code | Check out `client_payload.sha`; the claim in the docs was lowered |
+| False positives on the separator row `\|-\|-\|` and on tables inside code fences | Run it | Regex fixed, code fences skipped (this fix opened a new hole, see below) |
+| Parts of a TC's Expected Result were asserted by no test | The text for negative input; the screen for a malformed 200 response | Component tests added |
 
-mock 번들 문제는 첫 수정(삼항식 안의 `dynamic()`)이 통하지 않았다. 다시 빌드해 검색하니 문자열이 그대로 있었고, alias 방식으로 바꾼 뒤에야 0건이 됐다. 고쳤다고 적기 전에 같은 방법으로 다시 확인해야 한다는 사례다.
+The first fix for the mock bundle problem (`dynamic()` inside a ternary) did not work. A rebuild and search showed the string was still there, and only the alias approach brought it to 0. It is a case for checking again, the same way, before writing "fixed".
 
-### 수정 뒤 재현 (실제 출력)
+### Reproduction after the fixes
 
-주석 한 줄로 우회하려는 경우:
-
-```
-  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify 에 unit 이 있는데 이 ID 의 unit test 가 없음
-  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify 에 e2e 가 있는데 이 ID 의 e2e 테스트가 없음
-```
-
-`it.todo` 와 `test.fixme` 로 우회하려는 경우:
+Trying to bypass with one comment line:
 
 ```
-  ✗ src/utils/conjunction/dcaRange.test.ts:54 TC-conjunction-new-thing: skip/todo/fixme 된 테스트는 TC 의 테스트로 인정하지 않음
-  ✗ e2e/conjunction.spec.ts:42 TC-conjunction-new-thing: skip/todo/fixme 된 테스트는 TC 의 테스트로 인정하지 않음
+  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify lists unit but no unit test has this ID
+  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify lists e2e but no e2e test has this ID
 ```
 
-표 중간에 빈 줄이 낀 경우:
+Trying to bypass with `it.todo` and `test.fixme`:
 
 ```
-  ✗ docs/conjunction/qa.md:18 TC 행처럼 보이지만 TC 표로 읽히지 않아 검사되지 않음 (헤더의 "TC ID" 칸, 표 중간의 빈 줄, 줄 앞의 | 확인)
+  ✗ src/utils/conjunction/dcaRange.test.ts:54 TC-conjunction-new-thing: a skip/todo/fixme test does not count as a test for the TC
+  ✗ e2e/conjunction.spec.ts:42 TC-conjunction-new-thing: a skip/todo/fixme test does not count as a test for the TC
 ```
 
-## 두 번째 리뷰가 잡은 것 (첫 리뷰의 수정에 대해)
+A blank line inside the table:
 
-수정이 새 구멍을 만들었다. 수정한 코드를 다시 리뷰받지 않았다면 그대로 나갔을 것이다.
+```
+  ✗ docs/conjunction/qa.md:18 looks like a TC row but is not part of a TC table, so it is not checked (check the "TC ID" header cell, a blank line inside the table, the leading |)
+```
 
-| 지적 | 재현 | 조치 |
+## What the second review caught (in the fixes from the first review)
+
+The fixes opened new holes. Without a second review of the fixed code, they would have shipped.
+
+| Finding | Reproduction | Action |
 | --- | --- | --- |
-| 코드펜스를 건너뛰게 한 수정이, 닫히지 않은 펜스(또는 한 줄짜리 ```` ```cmd``` ````) 뒤의 TC 를 전부 조용히 버림 | 그런 문단 뒤에 테스트 없는 TC 를 넣으면 통과 | 펜스를 특별히 다루지 않는다. 예시 표가 실제 TC 로 읽혀 시끄럽게 실패하는 쪽을 택함 |
-| skip 탐지가 같은 줄의 글자만 봄 | `it.each([` 를 `it.skip.each([` 로 바꾸면 3건이 skip 되는데 통과. 반대로 제목에 "it.skip" 이 들어간 정상 테스트는 오탐 | 호출부만 보고, 제목이 다음 줄에 오는 경우를 따라감. `describe.skip` 과 본문 안 `test.skip()` 은 못 잡으며 README 에 한계로 명시 |
-| 주석 제외가 줄 머리 표식에만 동작 | 여러 줄 블록 주석 안의 테스트를 셈 | 블록 주석 상태를 줄 사이에 추적 |
-| "TC 행처럼 생긴 줄" 탐지가 ID 가 첫 칸일 때만 동작 | `No` 칸이 앞에 오는 표에서 빈 줄 뒤의 행이 조용히 빠짐 | 어느 칸이든 TC ID 만 든 칸이 있으면 탐지 |
-| 테스트만 약화한 PR 에서는 PR mutation 이 돌지 않음 | 변경 파일 목록에서 테스트 파일을 빼고 있었음 | 바뀐 테스트의 옆 소스를 대상에 포함 |
-| `cancel-in-progress: false` 여도 같은 그룹의 대기 실행은 취소됨 | GitHub 문서의 동작 | main push 는 커밋마다 그룹을 나눔 |
+| The fix that skipped code fences silently dropped every TC after an unclosed fence (or a one-line ```` ```cmd``` ````) | Put a TC with no test after such a paragraph, and it passes | Fences get no special handling. An example table being read as real TCs and failing loudly is the chosen trade-off |
+| Skip detection only looked at characters on the same line | Changing `it.each([` to `it.skip.each([` skips 3 tests and passes. Conversely, a normal test with "it.skip" in its title was a false positive | Look only at the call, and follow a title on the next line. `describe.skip` and `test.skip()` in a body are not caught; stated as a limit in the README |
+| Comment exclusion only worked on a marker at the start of a line | A test inside a multi-line block comment was counted | Track block-comment state across lines |
+| Detection of "a line that looks like a TC row" only worked when the ID was in the first cell | In a table with a `No` column first, the rows after a blank line were dropped silently | Detect a cell that holds only a TC ID, in any column |
+| PR mutation did not run on a PR that only weakened tests | Test files were being removed from the changed-file list | The source next to a changed test is now a target |
+| Even with `cancel-in-progress: false`, a queued run in the same group is cancelled | Documented GitHub behaviour | A push to main gets a group per commit |
 
-수정 뒤 재현:
+Reproduction after the fixes:
 
 ```
-== 닫히지 않은 펜스 뒤의 TC
-  ✗ docs/conjunction/qa.md:24 TC-conjunction-new-thing: Verify 에 unit 이 있는데 이 ID 의 unit test 가 없음
+== a TC after an unclosed fence
+  ✗ docs/conjunction/qa.md:24 TC-conjunction-new-thing: Verify lists unit but no unit test has this ID
 == it.skip.each
-  ✗ src/components/conjunction/ConjunctionSearch.test.tsx:41 TC-conjunction-search-dca-invalid: skip/todo/fixme 된 테스트는 TC 의 테스트로 인정하지 않음
-== describe.skip (알려진 한계)
-check:tc 통과: TC 4건, unit 참조 24건, e2e 참조 2건
+  ✗ src/components/conjunction/ConjunctionSearch.test.tsx:41 TC-conjunction-search-dca-invalid: a skip/todo/fixme test does not count as a test for the TC
+== describe.skip (known limit)
+check:tc passed: 4 TCs, 24 unit references, 2 e2e references
 ```
 
-이 수정으로 스크립트가 늘면서 mutation 점수가 97.87% 에서 95.24% 로 내려갔다. 새로 쓴 주석 처리 코드에 테스트가 부족했던 것이고, 살아남은 변형을 읽어 테스트 2건을 더해 96.67% 가 됐다. 점수가 내려간 것 자체가 "새 코드에 테스트가 덜 붙었다"는 신호로 쓰였다.
+As the scripts grew with these fixes, the mutation score dropped from 97.87% to 95.24%. The newly written comment-handling code was short on tests. Reading the surviving mutants and adding 2 tests brought it to 96.67%. The drop itself served as a signal that new code had fewer tests on it.
 
-## 세 번째 리뷰와 접근 변경
+## The third review and the change of approach
 
-두 번째 수정도 새 구멍을 만들었다.
+The second round of fixes opened new holes too.
 
-| 지적 | 재현 |
+| Finding | Reproduction |
 | --- | --- |
-| 블록 주석 추적이 문자열 속의 `/*` 에 열림 | `const GLOB = 'src/*'` 한 줄 뒤의 `it.skip.each` 가 인정됨. 반대로 `page.route('**/api/*', …)` 를 쓴 정상 e2e 는 "테스트 없음"으로 실패 |
-| skip 탐지를 "첫 따옴표 앞"으로 좁힌 탓에 한 줄짜리 skip 을 놓침 | `for (const n of ['a']) it.skip(...)` 가 인정됨. 직전 커밋은 잡던 것 |
-| 닫힌 `test.skip(cond)` 호출 뒤의 정상 테스트를 skip 으로 오판 | 본문 안 조건부 skip 다음에 반복문으로 만든 테스트가 오면 실패 |
-| TC 행 탐지를 모든 칸으로 넓힌 탓에 변경 이력 표가 걸림 | `\| 날짜 \| TC-a-one \| 변경 \|` |
-| PR mutation 대상이 `.test.tsx` 와 삭제된 테스트를 놓침 | 임시 레포에서 스크립트 실행 |
+| Block-comment tracking opened on a `/*` inside a string | An `it.skip.each` after the line `const GLOB = 'src/*'` was accepted. Conversely, a normal e2e test using `page.route('**/api/*', …)` failed with "no test" |
+| Narrowing skip detection to "before the first quote" missed one-line skips | `for (const n of ['a']) it.skip(...)` was accepted. The previous commit caught it |
+| A normal test after a closed `test.skip(cond)` call was misread as skipped | A conditional skip in a body followed by tests generated in a loop failed |
+| Widening TC row detection to every cell caught a change-log table | `\| date \| TC-a-one \| change \|` |
+| PR mutation targets missed `.test.tsx` and deleted tests | Ran the script in a temporary repo |
 
-세 번 연속으로 "수정이 다른 입력을 뚫리게 했다"가 나왔다. 원인은 개별 정규식이 아니라, JavaScript 소스를 줄 단위 정규식으로 읽어 "실행되는 테스트"를 추측한다는 접근이었다. 첫 리뷰가 이미 러너의 JSON 결과와 대조하라고 제안했는데 범위가 크다고 미뤘고, 그 판단이 틀렸다.
+Three times in a row the result was "the fix let a different input through". The cause was not any single regex. It was the approach: reading JavaScript source with line-level regexes to guess which tests run. The first review had already suggested comparing against the runner's JSON output; that was put off as too large a change, and the call was wrong.
 
-바꾼 것: `check:tc` 가 소스를 읽지 않는다. unit 은 Vitest JSON 리포트의 테스트 제목과 상태를, e2e 는 `playwright test --list --reporter=json` 의 목록과 `expectedStatus` 를 본다. 주석, 문자열, 블록 주석, skip 호출 형태를 추측하던 코드는 전부 지웠다. 그 결과 전에는 한계로 적어 두었던 `describe.skip` 도 잡힌다.
+What changed: `check:tc` does not read source. For unit tests it looks at the test titles and statuses in the Vitest JSON report, and for e2e at the listing and `expectedStatus` from `playwright test --list --reporter=json`. All the code that guessed at comments, strings, block comments and the shapes of skip calls was deleted. As a result `describe.skip`, previously listed as a limit, is caught too.
 
-세 번의 리뷰에서 나온 입력을 다시 넣은 결과:
+Feeding the inputs from all three reviews back in:
 
 ```
-== 문자열 속 /* + it.skip.each, 한 줄 describe 안의 skip, 반복문 skip, describe.skip
-  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify 에 unit 이 있는데 이 ID 의 unit test 가 없음
-  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: skip/todo/fixme 된 테스트는 TC 의 테스트로 인정하지 않음 ("[TC-conjunction-new-thing] matches **/a.ts")
-  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: skip/todo/fixme 된 테스트는 TC 의 테스트로 인정하지 않음 ("new thing [TC-conjunction-new-thing] does it")
-  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: skip/todo/fixme 된 테스트는 TC 의 테스트로 인정하지 않음 ("[TC-conjunction-new-thing] a")
-  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: skip/todo/fixme 된 테스트는 TC 의 테스트로 인정하지 않음 ("suite [TC-conjunction-new-thing] inside")
-== 오탐이던 입력 (page.route('**/api/*'), 주석 속 /api/*)
-check:tc 통과: TC 4건, unit 테스트 35건, e2e 테스트 2건이 TC 에 연결됨
-== 주석에만 ID 를 적은 경우
-  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify 에 unit 이 있는데 이 ID 의 unit test 가 없음
+== /* in a string + it.skip.each, a skip inside a one-line describe, a skip in a loop, describe.skip
+  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify lists unit but no unit test has this ID
+  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a skip/todo/fixme test does not count as a test for the TC ("[TC-conjunction-new-thing] matches **/a.ts")
+  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a skip/todo/fixme test does not count as a test for the TC ("new thing [TC-conjunction-new-thing] does it")
+  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a skip/todo/fixme test does not count as a test for the TC ("[TC-conjunction-new-thing] a")
+  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a skip/todo/fixme test does not count as a test for the TC ("suite [TC-conjunction-new-thing] inside")
+== inputs that used to be false positives (page.route('**/api/*'), /api/* in a comment)
+check:tc passed: 4 TCs, 35 unit tests and 2 e2e tests linked to a TC
+== an ID written only in a comment
+  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify lists unit but no unit test has this ID
 ```
 
-이 시점에는 남은 한계를 둘로 적었다(본문이 빈 테스트, Playwright 본문 안의 조건부 `test.skip()`). 네 번째 리뷰에서 이 목록이 모자랐다는 것이 드러났다.
+At this point the remaining limits were written down as two (an empty-body test, and a conditional `test.skip()` inside a Playwright test body). The fourth review showed that list was too short.
 
-TC 행 탐지는 "TC 표에서 떨어져 나간 행"과 "헤더 오타"만 잡도록 좁혔다. 헤더가 멀쩡한 다른 표(변경 이력 등)는 건드리지 않는다.
+TC row detection was narrowed to catch only "a row that fell out of a TC table" and "a header typo". Other tables with a sound header (a change log, for example) are left alone.
 
-## 네 번째 리뷰
+## The fourth review
 
-접근을 바꾼 커밋도 리뷰에서 문제가 나왔다. 이번에는 정규식의 구멍이 아니라 "러너에게 묻는다"가 어디까지 사실인지였다.
+The commit that changed the approach also had problems in review. This time it was not a hole in a regex but how far "ask the runner" really holds.
 
-| 지적 | 재현 | 처리 |
+| Finding | Reproduction | Handling |
 | --- | --- | --- |
-| Playwright 의 훅 안 skip, describe 범위 조건 skip 이 통과 | 목록(`--list`)에는 정상 테스트로 나온다. 유일한 프로젝트가 chromium 인데 `browserName === 'chromium'` 조건으로 skip 해도 exit 0 | PR 에서는 못 잡는다고 문서를 고쳤다. nightly 가 e2e 를 실제로 돌린 결과 리포트로 다시 대조한다(`--e2e-report`) |
-| 오래된 unit 리포트 검사가 "더 새로운 테스트 파일"만 봄 | 테스트 파일 삭제, 비테스트 소스 수정, `vitest.config.ts` 변경, 실패한 실행의 리포트가 모두 통과 | 입력 파일 전체의 mtime, 디스크와 리포트의 파일 목록 비교, 리포트의 `success` 확인 |
-| `test.fail` 이 TC 의 테스트로 인정됨 | 본문이 `expect(1).toBe(2)` 뿐이어도 통과 | 실행 결과 리포트에서는 인정하지 않는다. 목록에서는 보이지 않는다. Vitest 의 `it.fails` 는 리포트에 표시가 없어 한계로 적었다 |
-| e2e 스펙이 없는 레포에서 실패 | Playwright 가 "No tests found"로 exit 1 | 빈 목록으로 본다. e2e 가 필요한 TC 가 있으면 대조에서 걸린다 |
-| 스펙 최상위의 `console.log` 한 줄에 JSON 파싱 실패 | stdout 에 섞임 | JSON 을 파일로 받는다 |
-| CI 첫 실행 실패율이 정의와 다름 | re-run 된 실행이 통째로 빠짐, 기간 전에 열린 PR 의 push 를 첫 실행으로 셈, 취소된 실행이 분모에 성공처럼 들어감, 포크의 같은 브랜치 이름이 합쳐짐 | "그 주에 열린 PR 마다, 열린 뒤 처음 끝까지 돈 실행"으로 다시 정의. 정의와 추정인 부분은 `docs/operating.md` |
-| 주간 CLI 가 오류와 100건 초과를 삼킴 | 403 에도 exit 0 으로 빈 표를 게시, 이슈가 100건을 넘으면 매주 새 이슈 생성, 2페이지를 읽지 않음 | 404 만 0건으로 보고 나머지는 실패. 페이지를 이어서 읽고, API 상한(실행 1,000건)에 닿으면 실패 |
+| A skip inside a Playwright hook, or a describe-level conditional skip, passes | In the listing (`--list`) it shows as a normal test. With chromium as the only project, skipping on `browserName === 'chromium'` still exits 0 | The docs now say a PR cannot catch this. Nightly compares again using the report of a real e2e run (`--e2e-report`) |
+| The stale unit report check only looked for "a newer test file" | Deleting a test file, editing non-test source, changing `vitest.config.ts`, and a report from a failed run all passed | mtime of every input file, comparison of the file list on disk and in the report, and the report's `success` |
+| `test.fail` was accepted as a TC's test | A body of nothing but `expect(1).toBe(2)` passed | Not accepted in a run-result report. It is not visible in a listing. Vitest's `it.fails` has no marker in the report and is listed as a limit |
+| It failed in a repo with no e2e specs | Playwright exits 1 with "No tests found" | Treated as an empty listing. A TC that needs e2e is caught by the comparison |
+| One `console.log` at the top of a spec broke JSON parsing | It mixed into stdout | The JSON goes to a file |
+| The first-CI-run failure rate did not match its definition | Re-run runs dropped out entirely, a push to a PR opened before the window counted as a first run, cancelled runs sat in the denominator as successes, the same branch name in forks was merged | Redefined as "for each PR opened that week, the first run that ran to completion after it opened". The definition, and which parts are estimates, are in `docs/operating.md` |
+| The weekly CLI swallowed errors and anything past 100 items | It posted an empty table with exit 0 on a 403, created a new issue every week once issues passed 100, and never read page 2 | Only a 404 counts as 0. Everything else fails. Pages are read through, and it fails on hitting the API cap (1,000 runs) |
 
-수정 뒤 같은 입력을 다시 넣었다.
+After the fixes the same inputs were fed back in.
 
 ```
-== 훅 skip · describe 범위 조건 skip · test.fail 을 넣고, 목록 모드 (PR)
-check:tc 통과: TC 5건, unit 테스트 35건, e2e 테스트 5건이 TC 에 연결됨
-== 같은 레포, 실제 실행 결과 (nightly)
-  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify 에 e2e 가 있는데 이 ID 의 e2e 테스트가 없음
-  ✗ e2e/zz.spec.ts:11 TC-conjunction-new-thing: 실행되지 않는 테스트(skip/todo/fixme/fail)는 TC 의 테스트로 인정하지 않음 ("[TC-conjunction-new-thing] @smoke expected fail")
-  ✗ e2e/zz.spec.ts:5 TC-conjunction-new-thing: 실행되지 않는 테스트(skip/todo/fixme/fail)는 TC 의 테스트로 인정하지 않음 ("cond [TC-conjunction-new-thing] @smoke describe-scope skip")
-  ✗ e2e/zz.spec.ts:9 TC-conjunction-new-thing: 실행되지 않는 테스트(skip/todo/fixme/fail)는 TC 의 테스트로 인정하지 않음 ("hooked [TC-conjunction-new-thing] @smoke hook skipped")
-== 테스트 파일 삭제
-  ✗ reports/unit.json 에 있는 src/utils/conjunction/dcaRange.test.ts 이 디스크에 없음. npm run test 를 다시 돌린다
-== 비테스트 소스 수정
-  ✗ src/utils/conjunction/dcaRange.ts 이 reports/unit.json 보다 새로움. npm run test 를 다시 돌린다
-== vitest include 를 좁히고 다시 실행
-  ✗ src/components/conjunction/ConjunctionSearch.test.tsx 이 reports/unit.json 에 없음. 러너가 이 파일을 돌리지 않았다 (vitest 의 include/exclude 확인)
-== 실패하는 테스트를 넣고 check:tc 만 실행
-  ✗ reports/unit.json 은 실패한 실행의 리포트임. unit 테스트를 통과시킨 뒤 다시 돌린다
-== e2e 스펙 없음, 모든 TC 가 unit
-check:tc 통과: TC 4건, unit 테스트 35건, e2e 테스트 0건이 TC 에 연결됨
+== hook skip, describe-level conditional skip and test.fail added, list mode (PR)
+check:tc passed: 5 TCs, 35 unit tests and 5 e2e tests linked to a TC
+== the same repo, real run results (nightly)
+  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify lists e2e but no e2e test has this ID
+  ✗ e2e/zz.spec.ts:11 TC-conjunction-new-thing: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("[TC-conjunction-new-thing] @smoke expected fail")
+  ✗ e2e/zz.spec.ts:5 TC-conjunction-new-thing: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("cond [TC-conjunction-new-thing] @smoke describe-scope skip")
+  ✗ e2e/zz.spec.ts:9 TC-conjunction-new-thing: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("hooked [TC-conjunction-new-thing] @smoke hook skipped")
+== a test file deleted
+  ✗ src/utils/conjunction/dcaRange.test.ts, listed in reports/unit.json, is not on disk. Run npm run test again
+== non-test source edited
+  ✗ src/utils/conjunction/dcaRange.ts is newer than reports/unit.json. Run npm run test again
+== vitest include narrowed, then re-run
+  ✗ src/components/conjunction/ConjunctionSearch.test.tsx is not in reports/unit.json. The runner did not run this file (check the vitest include/exclude)
+== a failing test added, then only check:tc run
+  ✗ reports/unit.json is the report of a failed run. Make the unit tests pass, then run again
+== no e2e specs, every TC is unit
+check:tc passed: 4 TCs, 35 unit tests and 0 e2e tests linked to a TC
 ```
 
-첫 블록이 이 템플릿의 현재 한계다. 실행 중에 정해지는 skip 은 PR 을 통과하고, 다음 nightly 에서 드러난다.
+The first block is the current limit of this harness. A skip decided at run time passes the PR and shows up at the next nightly.
 
-주간 CLI 는 가짜 `gh` 로 확인했다: actions API 가 403 이면 exit 1, 100건이 꽉 찬 페이지 뒤에 2페이지를 요청, 이슈 2페이지에 있는 "Weekly metrics"를 찾아 거기에 게시. 고쳐 쓴 CLI 를 실제 GitHub 기록으로 돌려 보지는 못했다(이 작업 환경에서 조회가 막혔다). 그래서 PR 응답의 `head.repo` 를 읽는 부분은 실제 응답으로 확인되지 않았다. re-run 이 `run_attempt` 로 어떻게 오는지, 포크의 `head_repository` 값은 확인하지 못했다.
+The weekly CLI was checked with a fake `gh`: exit 1 when the actions API returns 403, a request for page 2 after a full page of 100, and finding "Weekly metrics" on page 2 of the issues and posting there. The rewritten CLI has not been run against real GitHub records (lookups were blocked in the working environment). So the part that reads `head.repo` from a PR response is not confirmed against a real response. Neither is how a re-run arrives in `run_attempt`, nor the `head_repository` value for a fork.
 
-다섯 번째 리뷰(이 수정 커밋 대상)는 Critical 없이 Warning 4건을 냈다. CI 와 nightly 의 실제 순서에서는 조용한 통과도 오탐도 찾지 못했고, 나온 것은 `check:tc` 를 단독으로 돌릴 때의 경로였다.
+The fifth review (of this fix commit) found no Critical and 4 Warnings. In the real order of CI and nightly it found neither a silent pass nor a false positive. What it found were paths that only exist when `check:tc` is run on its own.
 
-- `--e2e-report` 에 경로가 빠지면 목록 모드로 조용히 돌았다. 지금은 exit 2. 여섯 번째 리뷰가 `--e2e-report=경로` 형식과 오타(`--e2e-reprot`)는 여전히 통과한다고 짚어서, 모르는 인자를 전부 거부하도록 `parseArgs` 로 바꿨다.
-- 비테스트 소스를 지우면 오래된 리포트로 통과했다. 디렉터리의 mtime 도 본다. 대가로 에디터의 swap 파일이나 `.DS_Store` 가 생겼다 지워져도 "리포트가 오래됨"으로 실패한다. `npm run test` 를 다시 돌리면 풀리고, CI 에는 영향이 없다.
-- `unitInputs` 의 없는 경로를 무시했다. 지금은 실패.
-- 실행 목록이 API 상한 1,000건에 닿으면 조용히 잘렸다. 지금은 실패.
+- With the path missing after `--e2e-report`, it silently ran in list mode. It now exits 2. The sixth review pointed out that the `--e2e-report=path` form and a typo (`--e2e-reprot`) still passed, so it was changed to `parseArgs`, which rejects every unknown argument.
+- Deleting non-test source passed with a stale report. Directory mtime is now checked too. The cost: an editor swap file or `.DS_Store` appearing and disappearing also fails with "report is stale". Running `npm run test` again clears it, and CI is not affected.
+- A path in `unitInputs` that does not exist was ignored. It now fails.
+- A run list that hit the API cap of 1,000 was cut silently. It now fails.
 
-고치지 않고 남긴 것: e2e 실행 리포트에는 신선도 검사가 없다. `--grep` 으로 일부만 돌린 리포트를 넘기면 나머지 TC 가 "테스트 없음"으로 실패한다(현재 워크플로는 그렇게 쓰지 않는다).
+Left unfixed: the e2e run report has no freshness check. Passing in a report from a partial `--grep` run makes the remaining TCs fail with "no test" (the current workflows do not use it that way).
 
-## 범위 재조정
+## Scope adjustment
 
-처음에는 에이전트 프롬프트 세 개(TC 작성, 구현, 검증)를 같이 넣었다. 에이전트가 구현하고 다른 에이전트가 리뷰하는 흐름은 별도의 하네스가 이미 하는 일이고, 여기 넣은 것은 eval 도 측정도 없는 초안이었다. 뺐다.
+At first three agent prompts were included (writing TCs, implementing, verifying). A flow where one agent implements and another reviews is what a separate harness already does, and what was included here was a draft with no eval and no measurement. They were removed.
 
-대신 레포 쪽에서 계속 도는 것을 채웠다: 주간 측정(`weekly.yml`, `scripts/weeklyMetrics.mjs`)과 그 숫자로 게이트를 고쳐 가는 절차(`docs/operating.md`). 집계 함수는 unit test 와 mutation 대상이고, CLI 는 실제 레포의 기록을 읽어 표가 나오는 것까지 확인했다. 이슈에 게시하는 경로와 워크플로는 실행해 보지 않았다.
+What was added instead keeps running on the repo side: weekly metrics (`weekly.yml`, `scripts/weeklyMetrics.mjs`) and the procedure for fixing gates from those numbers (`docs/operating.md`). The aggregation functions are covered by unit tests and mutation, and the CLI was confirmed as far as reading a real repo's records and producing a table. The path that posts to an issue, and the workflow, were not run.
 
-## 단계별로 본 것
+## What each stage saw
 
-| 단계 | 잡은 문제의 종류 | 못 잡은 것 |
+| Stage | Kind of problem caught | What it missed |
 | --- | --- | --- |
-| typecheck, unit | 틀린 API 사용, 틀린 단정 | 브라우저와 빌드에서만 나오는 문제 |
-| build, e2e | SSR 번들, StrictMode, Service Worker | 테스트가 무엇을 검증하지 않는지 |
-| mutation | 검증하지 않는 테스트 | 게이트 스크립트의 설계상 구멍, 문서와 코드의 불일치 |
-| 분리된 리뷰 | 게이트 우회 경로, 문서의 과장, 설정 실수 | Actions 에서 실제로 도는지 |
-| 수정에 대한 재리뷰 (2회) | 수정이 새로 만든 구멍, 수정의 과장된 설명. 두 번 다 나왔다 | 같음 |
+| typecheck, unit | Wrong API usage, wrong assertions | Problems that only appear in a browser or a build |
+| build, e2e | SSR bundle, StrictMode, Service Worker | What the tests fail to verify |
+| mutation | Tests that verify nothing | Design holes in the gate scripts, mismatches between docs and code |
+| Separate review | Gate bypass paths, overstated docs, configuration mistakes | Whether it really runs in Actions |
+| Re-review of the fixes (twice) | Holes opened by the fixes, overstated descriptions of the fixes. Both times | Same |
 
-## 반영하지 않은 리뷰 의견
+## Review comments not acted on
 
-- 러너의 JSON 결과로 대조하기: 처음에는 범위가 크다고 미뤘다가 세 번째 리뷰 뒤에 반영했다. 빈 본문 테스트는 이 방식으로도 막지 못한다.
-- Actions 를 SHA 로 고정하고 Dependabot 추가: 하지 않았다.
-- 접근성(오류가 난 입력만 `aria-invalid`, status 영역을 하나로 유지), 숫자 입력 형식 제한(`0x10`, `1e3` 허용 중): 하지 않았다.
+- Comparing against the runner's JSON output: put off at first as too large, then done after the third review. An empty-body test is not blocked this way either.
+- Pinning Actions to a SHA and adding Dependabot: not done.
+- Accessibility (`aria-invalid` only on the input with the error, keeping a single status region) and restricting number input formats (`0x10` and `1e3` are accepted): not done.
 
-## 아직 모르는 것
+## Still unknown
 
-- GitHub Actions 워크플로 6개는 한 번도 실행되지 않았다. 필수 체크의 실제 이름도 첫 실행 뒤에 확인해야 한다.
-- 다섯 번째 리뷰의 지적을 반영한 코드는 다시 리뷰받지 않았다.
-- 실행 중에 정해지는 Playwright skip 은 PR 을 통과한다. nightly 의 재대조는 로컬에서 같은 명령으로 확인했고, Actions 에서는 돌려 보지 않았다.
+- The 6 GitHub Actions workflows have never run. The real names of the required checks also have to be confirmed after a first run.
+- The code that addressed the fifth review's findings has not been reviewed again.
+- A Playwright skip decided at run time passes the PR. The nightly re-comparison was confirmed locally with the same command, and has not been run in Actions.
