@@ -1,6 +1,6 @@
-# Advisory. 이 PR 이 건드린 TC 의 e2e 만 mock 앱에서 돌린다. 필수 체크로 지정하지 않는다.
-# "건드린 TC" 의 정의와 한계는 scripts/changedTcIds.mjs 머리말 참조.
-# 같은 TC 를 배포 후 postDeploy 의 전체 e2e 가 실제 서버에서 다시 확인한다.
+# Advisory. Runs only the e2e tests of the TCs this PR touched, on the mock app. Do not make it a required check.
+# For what "touched TCs" means and where it falls short, see the header of scripts/changedTcIds.mjs.
+# The same TCs are checked again on a real server by the full e2e in postDeploy.
 name: Verify (changed TCs on mock app)
 
 on:
@@ -40,7 +40,7 @@ jobs:
         if: steps.tc.outputs.pattern != ''
         env:
           TC_PATTERN: ${{ steps.tc.outputs.pattern }}
-        # e2e 테스트가 없는 TC(unit 만 있는 TC)만 바뀐 PR 은 볼 것이 없으므로 통과로 둔다.
+        # A PR that only changed TCs with no e2e test (unit-only TCs) has nothing to run, so it passes.
         run: npx playwright test --grep "$TC_PATTERN" --pass-with-no-tests
       - uses: actions/upload-artifact@v4
         if: failure()

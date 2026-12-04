@@ -1,4 +1,4 @@
-/** 폴더 사이 import 규칙. 문서가 아니라 이 파일이 원본이다. */
+/** Import rules between folders. This file is the source of truth, not the docs. */
 const TEST_FILE = '\\.(test|spec)\\.(ts|tsx|mjs)$';
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -12,14 +12,14 @@ module.exports = {
     },
     {
       name: 'no-barrels',
-      comment: 'index.ts 로 다시 내보내지 않는다. 모듈 파일을 직접 import 한다.',
+      comment: 'No re-exporting through index.ts. Import the module file directly.',
       severity: 'error',
       from: { path: '^(src|test)/' },
       to: { path: '^(src|test)/.*/index\\.(ts|tsx)$' },
     },
     {
       name: 'utils-are-pure',
-      comment: 'src/utils 는 순수 함수만 둔다. React, 상태, UI 를 import 하지 않는다.',
+      comment: 'src/utils holds pure functions only. It does not import React, state or UI.',
       severity: 'error',
       from: { path: '^src/utils/', pathNot: TEST_FILE },
       to: {
@@ -31,14 +31,14 @@ module.exports = {
     },
     {
       name: 'state-does-not-import-ui',
-      comment: 'hooks, store, types, constants 는 components 를 import 하지 않는다.',
+      comment: 'hooks, store, types and constants do not import components.',
       severity: 'error',
       from: { path: '^src/(hooks|store|types|constants)/', pathNot: TEST_FILE },
       to: { path: '^src/components/' },
     },
     {
       name: 'no-cross-route-imports',
-      comment: '한 라우트 전용 코드는 다른 라우트에서 import 하지 않는다. 공유할 거면 src/components 등으로 올린다.',
+      comment: 'Code that belongs to one route is not imported from another route. To share it, move it up to src/components or similar.',
       severity: 'error',
       from: { path: '^src/app/([^/]+)/' },
       to: { path: '^src/app/[^/]+/', pathNot: '^src/app/$1/' },
@@ -51,7 +51,7 @@ module.exports = {
     },
     {
       name: 'src-does-not-import-test',
-      comment: 'mock 진입점(MockWorker)과 테스트 파일만 test/ 를 import 한다.',
+      comment: 'Only the mock entry point (MockWorker) and test files import from test/.',
       severity: 'error',
       from: {
         path: '^src/',
@@ -61,7 +61,7 @@ module.exports = {
     },
     {
       name: 'e2e-is-black-box',
-      comment: 'e2e 는 브라우저로만 앱을 본다. src 를 import 하면 stage 에서 같은 스펙을 돌릴 수 없다.',
+      comment: 'e2e sees the app through the browser only. Importing src would stop the same specs from running against stage.',
       severity: 'error',
       from: { path: '^e2e/' },
       to: { path: '^(src|test)/' },

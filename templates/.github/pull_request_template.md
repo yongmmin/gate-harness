@@ -1,23 +1,23 @@
 ## What
 
-<!-- 무엇을 왜 바꿨는지 -->
+<!-- What changed and why -->
 
 ## TC
 
-<!-- 이 PR 이 추가하거나 바꾼 TC ID. qa.md 행과 테스트가 같은 PR 에 있어야 한다. -->
+<!-- TC IDs this PR adds or changes. The qa.md row and its test must be in the same PR. -->
 
 - 
 
 ## Verification
 
-- [ ] `npm run gates` 통과
-- [ ] 화면이 바뀌었다면 `dev:mock` 에서 바뀐 TC 를 직접 확인 (결과를 아래에 붙인다)
+- [ ] `npm run gates` passes
+- [ ] If the UI changed, the changed TCs were checked by hand in `dev:mock` (paste the result below)
 
 ## Leak note
 
-<!-- 버그 수정 PR 일 때만. 라벨 `leak:stage` 또는 `leak:prod` 를 붙인다. -->
+<!-- Bug-fix PRs only. Add the label `leak:stage` or `leak:prod`. -->
 
-- 발견:
-- 잡았어야 할 곳:
-- 원인:
-- 조치 (고칠 게이트):
+- Found in:
+- Should have been caught at:
+- Cause:
+- Action (which gate to fix):

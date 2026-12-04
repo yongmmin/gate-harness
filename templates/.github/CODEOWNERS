@@ -1,6 +1,6 @@
-# TC 와 고위험 경로는 지정된 사람의 리뷰가 있어야 머지된다.
-# 브랜치 보호에서 "Require review from Code Owners" 를 켜야 강제된다.
-# @your-github-id 를 실제 계정이나 팀으로 바꾼다.
+# TCs and high-risk paths need a review from a named owner before they merge.
+# This is only enforced once "Require review from Code Owners" is on in branch protection.
+# Replace @your-github-id with a real account or team.
 /docs/**/qa.md   @your-github-id
 /src/utils/      @your-github-id
 /scripts/        @your-github-id
