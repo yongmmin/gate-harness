@@ -1,0 +1,8 @@
+{
+  "qaDir": "docs",
+  "qaFileName": "qa.md",
+  "unitReport": "reports/unit.json",
+  "unitTestDirs": ["src"],
+  "unitInputs": ["src", "test", "vitest.config.ts", "package.json"],
+  "e2eDir": "e2e"
+}

@@ -1,0 +1,52 @@
+# 배포가 끝난 서버에 전체 e2e 를 돌린다.
+# 배포 시스템이 배포 성공 시 repository_dispatch(event_type: stage-deployed,
+# client_payload.url: 배포 주소, client_payload.sha: 배포된 커밋)를 보내면 깨어난다.
+# sha(전체 40자) 를 보내면 그 커밋의 스펙으로 돈다. 보내지 않으면 기본 브랜치 HEAD 의 스펙이 돌아서
+# 배포본보다 새 스펙이 옛 배포본을 칠 수 있다.
+# 이 워크플로는 결과를 배포 시스템에 돌려주지 않는다. "초록일 때만 다음 환경으로 올린다"는
+# 사람이 이 실행 결과를 보고 판단하거나, 배포 시스템이 이 실행의 결론을 조회하게 연결해야 한다.
+name: Post-deploy e2e
+
+on:
+  repository_dispatch:
+    types: [stage-deployed]
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: e2e 를 돌릴 배포 주소 (https://...)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# 한 번에 하나만 돈다. 실행 중인 것은 끝까지 돌지만, 대기 중인 실행은 더 새 배포의 실행으로 대체된다.
+concurrency:
+  group: post-deploy-e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      E2E_BASE_URL: ${{ github.event.client_payload.url || inputs.base_url }}
+    steps:
+      - name: Check target URL
+        run: |
+          case "$E2E_BASE_URL" in
+            https://*) echo "Target: $E2E_BASE_URL" >> "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "::error::E2E_BASE_URL must be an https URL"; exit 1 ;;
+          esac
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.client_payload.sha || github.sha }}
+      - uses: ./.github/actions/setup
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: post-deploy-playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore

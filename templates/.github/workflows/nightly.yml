@@ -1,0 +1,67 @@
+# PR 예산(10분)으로 못 도는 전체 검사. 아무것도 막지 않고, 문제가 있으면 이슈 하나를 남긴다.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # UTC. 한국 시간 03:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  mutation:
+    name: full mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: npm run test:mutation
+      # 점수는 성과 지표가 아니라 하한선으로만 쓴다. 80% 아래로 떨어지면 실패해 이슈가 열린다.
+      - if: always()
+        run: node scripts/mutationSummary.mjs --min-score 80
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-mutation-report
+          path: reports/mutation/
+          if-no-files-found: ignore
+
+  flaky:
+    name: flaky test detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Unit tests x5
+        run: for run in 1 2 3 4 5; do npm run test || exit 1; done
+      - run: npx playwright install --with-deps chromium
+      - name: e2e on mock app, each test x5
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: reports/e2e.json
+        run: npx playwright test --repeat-each 5 --reporter=github,json
+      # PR 의 check:tc 는 목록만 봐서 실행 중에 정해지는 skip(훅, describe 범위 조건)을 모른다.
+      # 여기서는 방금 실제로 돈 결과로 다시 대조한다.
+      - name: TC coverage against what actually ran
+        run: node scripts/checkTcCoverage.mjs --e2e-report reports/e2e.json
+
+  report:
+    name: open an issue on failure
+    needs: [mutation, flaky]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          open=$(gh issue list --repo "$REPO" --state open --search 'in:title "Nightly failed"' --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$REPO" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --repo "$REPO" --title "Nightly failed" --body "Nightly run failed: $RUN_URL"
+          fi

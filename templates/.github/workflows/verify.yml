@@ -1,0 +1,50 @@
+# Advisory. 이 PR 이 건드린 TC 의 e2e 만 mock 앱에서 돌린다. 필수 체크로 지정하지 않는다.
+# "건드린 TC" 의 정의와 한계는 scripts/changedTcIds.mjs 머리말 참조.
+# 같은 TC 를 배포 후 postDeploy 의 전체 e2e 가 실제 서버에서 다시 확인한다.
+name: Verify (changed TCs on mock app)
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Find changed TCs
+        id: tc
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          pattern=$(node scripts/changedTcIds.mjs "origin/$BASE_REF" --max 5)
+          echo "pattern=$pattern" >> "$GITHUB_OUTPUT"
+          echo "Changed TC pattern: \`${pattern:-none}\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install browser
+        if: steps.tc.outputs.pattern != ''
+        run: npx playwright install --with-deps chromium
+      - name: e2e for changed TCs
+        if: steps.tc.outputs.pattern != ''
+        env:
+          TC_PATTERN: ${{ steps.tc.outputs.pattern }}
+        # e2e 테스트가 없는 TC(unit 만 있는 TC)만 바뀐 PR 은 볼 것이 없으므로 통과로 둔다.
+        run: npx playwright test --grep "$TC_PATTERN" --pass-with-no-tests
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: verify-playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore

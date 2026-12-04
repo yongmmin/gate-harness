@@ -1,0 +1,28 @@
+# 주 1회 측정. 지난 7일의 PR 과 워크플로 실행 기록을 읽어 "Weekly metrics" 이슈에 댓글로 쌓는다.
+# 아무것도 막지 않는다. 읽는 법과 다음 행동은 docs/operating.md.
+name: Weekly metrics
+
+on:
+  schedule:
+    - cron: '0 0 * * 1' # UTC 월요일 00:00. 한국 시간 월요일 09:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  issues: write
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # 스크립트는 Node 내장 모듈만 쓰므로 npm ci 가 필요 없다.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/weeklyMetrics.mjs --days 7 --post
