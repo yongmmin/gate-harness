@@ -172,24 +172,24 @@ describe('toMarkdown', () => {
   it('writes ratios with numerator and denominator, and a dash when there is nothing to divide', () => {
     const quiet = toMarkdown(summarizeWeek(empty), { since, until });
     expect(quiet).toContain('### 2030-01-07 ~ 2030-01-13');
-    expect(quiet).toContain('| Local gates | 이 기간에 열린 PR 의 CI 첫 실행이 실패한 비율 | - |');
-    expect(quiet).toContain('| PR | 게이트를 통과했는데 배포 후에 걸린 건 (`leak:stage`) | 0 |');
-    expect(quiet).toContain('| Advisory | verify 소요 시간 (중앙값) | - |');
-    expect(quiet).toContain('| Overall | PR 열림 → 머지 (중앙값) | - |');
+    expect(quiet).toContain('| Local gates | PRs opened in this window whose first CI run failed | - |');
+    expect(quiet).toContain('| PR | Passed the gates, caught after deploy (`leak:stage`) | 0 |');
+    expect(quiet).toContain('| Advisory | verify duration (median) | - |');
+    expect(quiet).toContain('| Overall | PR opened → merged (median) | - |');
 
     const busy = toMarkdown(
       { ...summarizeWeek(empty), ciFirstRuns: 3, ciFirstRunFailures: 1, leakStage: [12, 15], leakProd: [9], verifyRuns: 4, verifyFailures: 1, verifyTimedOut: 2, verifyMinutesMedian: 6.25, nightlyRuns: 7, nightlyFailures: 0, mergedPulls: 5, leadTimeHoursMedian: 7, changesRequested: 3 },
       { since, until },
     );
-    expect(busy).toContain('| Local gates | 이 기간에 열린 PR 의 CI 첫 실행이 실패한 비율 | 1/3 (33%) |');
+    expect(busy).toContain('| Local gates | PRs opened in this window whose first CI run failed | 1/3 (33%) |');
     expect(busy).toContain('| 2 (#12, #15) |');
-    expect(busy).toContain('| Deploy | 운영까지 샌 건 (`leak:prod`) | 1 (#9) |');
-    expect(busy).toContain('| Advisory | verify 실패 | 1/4 (25%) |');
-    expect(busy).toContain('| Advisory | verify 가 시간 제한에 끊긴 횟수 | 2/4 (50%) |');
-    expect(busy).toContain('| Advisory | verify 소요 시간 (중앙값) | 6.3분 |');
-    expect(busy).toContain('| Nightly | 실패한 밤 | 0/7 (0%) |');
-    expect(busy).toContain('| Overall | 머지된 PR | 5 |');
-    expect(busy).toContain('| Overall | PR 열림 → 머지 (중앙값) | 7.0시간 |');
-    expect(busy).toContain('| Overall | 리뷰어의 수정 요청 | 3 |');
+    expect(busy).toContain('| Deploy | Leaked to production (`leak:prod`) | 1 (#9) |');
+    expect(busy).toContain('| Advisory | verify failures | 1/4 (25%) |');
+    expect(busy).toContain('| Advisory | verify runs that hit the timeout | 2/4 (50%) |');
+    expect(busy).toContain('| Advisory | verify duration (median) | 6.3 min |');
+    expect(busy).toContain('| Nightly | Failed nights | 0/7 (0%) |');
+    expect(busy).toContain('| Overall | Merged PRs | 5 |');
+    expect(busy).toContain('| Overall | PR opened → merged (median) | 7.0 h |');
+    expect(busy).toContain('| Overall | Changes requested by reviewers | 3 |');
   });
 });

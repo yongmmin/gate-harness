@@ -1,15 +1,15 @@
-// qa.md 의 TC 와 테스트 제목의 [TC ID] 를 대조하는 순수 함수들. 파일 시스템은 checkTcCoverage.mjs 가 맡는다.
+// Pure functions that match the TCs in qa.md against the [TC ID] in test titles. File system access lives in checkTcCoverage.mjs.
 
 export const VERIFY_KINDS = ['unit', 'e2e', 'smoke', 'agent', 'manual'];
 
-// TC-{domain}-{feature-slug}: 도메인 뒤에 slug 가 적어도 한 마디 있어야 한다.
+// TC-{domain}-{feature-slug}: at least one slug segment must follow the domain.
 const TC_ID = 'TC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+';
 const BRACKETED_ID = new RegExp(`\\[(${TC_ID})\\]`, 'g');
 const BARE_ID = new RegExp(`\\b${TC_ID}\\b`, 'g');
 const VALID_ID = new RegExp(`^${TC_ID}$`);
-// 어느 칸이든 TC ID 하나만 든 칸이 있는 표 행. 백틱이나 굵게 표시로 감싼 것도 본다.
+// A table row with a cell that holds nothing but a TC ID, in any column. Backticks or bold markers around it count too.
 const LONE_ID_CELL = new RegExp(`^[\`*]*${TC_ID}[\`*]*$`);
-// 줄 앞의 | 가 빠진 표 행: 첫 칸이 TC ID 다.
+// A table row missing its leading |: the first cell is a TC ID.
 const STARTS_WITH_ID_CELL = new RegExp(`^\\s*[\`*]*${TC_ID}[\`*]*\\s*(?<!\\\\)\\|`);
 const isTcIdHeader = (cell) => cell.toLowerCase().replace(/[^a-z]/g, '') === 'tcid';
 
@@ -26,7 +26,7 @@ const isTableRow = (line) => line.trim().startsWith('|');
 const isSeparatorRow = (cells) => cells.every((cell) => /^:?-+:?$/.test(cell));
 
 /**
- * `unit, e2e` 또는 `manual (사유)` 를 읽는다. 괄호 안의 쉼표는 구분자로 보지 않는다.
+ * Reads `unit, e2e` or `manual (reason)`. A comma inside parentheses is not a separator.
  * @returns {{ kinds: string[], problems: string[] }}
  */
 export const parseVerify = (cell) => {
@@ -36,32 +36,32 @@ export const parseVerify = (cell) => {
     .split(/,(?![^(]*\))/)
     .map((token) => token.trim())
     .filter(Boolean);
-  if (tokens.length === 0) problems.push('Verify 칸이 비어 있음');
+  if (tokens.length === 0) problems.push('Verify cell is empty');
   for (const token of tokens) {
     const match = /^([a-z0-9]+)(?:\s*\((.*)\))?$/.exec(token);
     const kind = match?.[1];
     if (!match || !VERIFY_KINDS.includes(kind)) {
-      problems.push(`Verify 값 "${token}" 을 알 수 없음 (허용: ${VERIFY_KINDS.join(', ')})`);
+      problems.push(`unknown Verify value "${token}" (allowed: ${VERIFY_KINDS.join(', ')})`);
       continue;
     }
     const reason = match[2]?.trim();
     if (kind === 'manual' && !reason) {
-      problems.push('manual 은 자동화하지 못하는 사유가 필요함: manual (사유)');
+      problems.push('manual needs a reason it cannot be automated: manual (reason)');
     }
     if (kind !== 'manual' && match[2] !== undefined) {
-      problems.push(`"${kind}" 에는 괄호 사유를 붙이지 않음`);
+      problems.push(`"${kind}" does not take a reason in parentheses`);
     }
-    if (kinds.includes(kind)) problems.push(`Verify 값 "${kind}" 이 중복됨`);
+    if (kinds.includes(kind)) problems.push(`duplicate Verify value "${kind}"`);
     else kinds.push(kind);
   }
   return { kinds, problems };
 };
 
 /**
- * qa.md 한 파일에서 TC 행을 읽는다. `TC ID` 칸이 있는 표만 본다.
- * TC 행처럼 생겼는데 TC 표로 읽히지 않은 줄은 조용히 빠뜨리지 않고 오류로 낸다.
- * 코드펜스를 특별히 다루지 않는다. 펜스를 건너뛰면 닫히지 않은 펜스 뒤의 TC 가 전부 조용히 빠지기 때문이다.
- * 그래서 qa.md 안의 예시 표에는 실제 TC ID 형식을 쓰지 않는다.
+ * Reads the TC rows of one qa.md file. Only tables with a `TC ID` column are read.
+ * A line that looks like a TC row but was not read as part of a TC table is reported as an error, never dropped silently.
+ * Code fences get no special handling: skipping them would silently drop every TC after an unclosed fence.
+ * So example tables inside qa.md must not use the real TC ID format.
  * @returns {{ cases: { id: string, kinds: string[], file: string, line: number }[], errors: string[] }}
  */
 export const parseQaMarkdown = (markdown, file) => {
@@ -74,7 +74,7 @@ export const parseQaMarkdown = (markdown, file) => {
     const where = `${file}:${index + 1}`;
     const reportDropped = () =>
       errors.push(
-        `${where} TC 행처럼 보이지만 TC 표로 읽히지 않아 검사되지 않음 (표 중간의 빈 줄, 줄 앞의 | 확인)`,
+        `${where} looks like a TC row but is not part of a TC table, so it is not checked (look for a blank line inside the table or a missing leading |)`,
       );
     if (!isTableRow(line)) {
       columns = null;
@@ -86,16 +86,16 @@ export const parseQaMarkdown = (markdown, file) => {
       const headers = cells.map((cell) => cell.toLowerCase());
       const id = headers.indexOf('tc id');
       if (id === -1) {
-        // 헤더 자리에 TC 행이 왔다: 빈 줄 등으로 표가 끊긴 것이다. 이어지는 행도 같이 보고한다.
+        // A TC row sits where a header should be: the table was split, for example by a blank line. Report the rows that follow as well.
         const orphan = cells.some((cell) => LONE_ID_CELL.test(cell));
         if (orphan) reportDropped();
-        // "TC-ID", "TCID" 같은 헤더는 오타로 본다. 그 밖의 표(변경 이력 등)는 건드리지 않는다.
-        if (cells.some(isTcIdHeader)) errors.push(`${where} TC 표의 헤더는 "TC ID" 로 적는다`);
+        // Headers like "TC-ID" or "TCID" are treated as typos. Other tables (a change log, for example) are left alone.
+        if (cells.some(isTcIdHeader)) errors.push(`${where} the header of a TC table must be written "TC ID"`);
         columns = { skip: true, orphan };
         return;
       }
       const verify = headers.indexOf('verify');
-      if (verify === -1) errors.push(`${where} TC 표에 Verify 칸이 없음`);
+      if (verify === -1) errors.push(`${where} TC table has no Verify column`);
       columns = { id, verify, skip: verify === -1 };
       return;
     }
@@ -107,7 +107,7 @@ export const parseQaMarkdown = (markdown, file) => {
 
     const id = cells[columns.id] ?? '';
     if (!VALID_ID.test(id)) {
-      errors.push(`${where} TC ID "${id}" 형식이 잘못됨 (TC-{domain}-{feature-slug})`);
+      errors.push(`${where} invalid TC ID "${id}" (expected TC-{domain}-{feature-slug})`);
       return;
     }
     const { kinds, problems } = parseVerify(cells[columns.verify] ?? '');
@@ -121,9 +121,9 @@ export const parseQaMarkdown = (markdown, file) => {
 const idsIn = (text) => [...text.matchAll(BRACKETED_ID)].map((match) => match[1]);
 
 /**
- * Vitest JSON 리포트(`vitest run --reporter=json`)에서 제목에 `[TC ID]` 가 든 테스트를 읽는다.
- * 소스의 글자가 아니라 러너가 실제로 수집한 테스트와 그 상태를 본다. 그래서 주석이나 문자열 속의 ID 는
- * 세지 않고, it.skip · it.todo · describe.skip · it.skip.each · 반복문 안의 skip 을 모두 skipped 로 안다.
+ * Reads the tests whose title holds a `[TC ID]` from a Vitest JSON report (`vitest run --reporter=json`).
+ * It looks at the tests the runner actually collected and their status, not at source text. So IDs in comments or
+ * strings do not count, and it.skip, it.todo, describe.skip, it.skip.each and a skip inside a loop all show up as skipped.
  * @returns {{ id: string, smoke: boolean, skipped: boolean, file: string, title: string }[]}
  */
 export const refsFromVitestReport = (report, root) =>
@@ -140,8 +140,8 @@ export const refsFromVitestReport = (report, root) =>
     );
   });
 
-// 실행 결과가 있으면 그 상태를, 없으면(목록) 선언된 기대 상태를 본다.
-// test.fail 로 표시한 테스트는 "실패해야 통과"라서 TC 가 동작한다는 증거가 아니다.
+// With run results, use their status; without them (a listing), use the declared expected status.
+// A test marked test.fail passes only when it fails, so it is no evidence that the TC works.
 const playwrightTestIsLive = (test) => {
   if (test.expectedStatus === 'skipped' || test.expectedStatus === 'failed') return false;
   const results = test.results ?? [];
@@ -149,12 +149,12 @@ const playwrightTestIsLive = (test) => {
 };
 
 /**
- * Playwright JSON 리포트에서 같은 것을 읽는다. 두 가지 입력을 받는다.
- * - 목록(`playwright test --list`): 브라우저를 띄우지 않는다. 선언 시점에 정해지는 skip 만 보인다
- *   (test.skip('제목', …), test.fixme, test.describe.skip, 파일 범위의 test.skip(true)).
- *   실행 중에 정해지는 skip(훅 안의 test.skip, describe 범위의 조건 콜백, 본문 안의 test.skip)은 보이지 않는다.
- * - 실행 결과(`playwright test`): 실제로 skip 된 테스트와 test.fail 이 전부 보인다. nightly 가 이쪽을 쓴다.
- * smoke 는 제목의 `@smoke` 나 `{ tag: '@smoke' }` 둘 다 인정한다(러너가 같은 tags 로 준다).
+ * Reads the same from a Playwright JSON report. It accepts two kinds of input.
+ * - A listing (`playwright test --list`): no browser is launched. Only skips fixed at declaration time are visible
+ *   (test.skip('title', …), test.fixme, test.describe.skip, a file-level test.skip(true)).
+ *   Skips decided at run time (test.skip in a hook, a describe-level condition callback, test.skip in the body) are not.
+ * - Run results (`playwright test`): every test that was actually skipped, and every test.fail, is visible. Nightly uses this.
+ * smoke accepts both `@smoke` in the title and `{ tag: '@smoke' }` (the runner reports both as the same tags).
  * @returns {{ id: string, smoke: boolean, skipped: boolean, file: string, title: string }[]}
  */
 export const refsFromPlaywrightReport = (report, dir) => {
@@ -172,7 +172,7 @@ export const refsFromPlaywrightReport = (report, dir) => {
         });
       }
     }
-    // 파일 단위 suite 의 title 은 파일 이름이라 제목에 넣지 않는다.
+    // A file-level suite's title is the file name, so it is left out of the test title.
     for (const child of suite.suites ?? []) walk(child, child.file && !child.line ? parents : [...parents, child.title]);
   };
   for (const suite of report.suites ?? []) walk(suite, []);
@@ -180,8 +180,8 @@ export const refsFromPlaywrightReport = (report, dir) => {
 };
 
 /**
- * 테스트 파일의 소스에서 `[TC ID]` 를 훑는다. changedTcIds 가 "이 파일이 어느 TC 에 닿는가"를 고를 때만 쓴다.
- * 무엇이 TC 의 테스트로 인정되는지는 이 함수가 아니라 위의 러너 리포트가 정한다.
+ * Scans a test file's source for `[TC ID]`. Only changedTcIds uses it, to pick which TCs a file touches.
+ * What counts as a TC's test is decided by the runner reports above, not by this function.
  * @returns {string[]}
  */
 export const scanSourceForTcIds = (source) => [...new Set(idsIn(source))];
@@ -190,7 +190,7 @@ export const scanSourceForTcIds = (source) => [...new Set(idsIn(source))];
  * @param {{ cases: { id: string, kinds: string[], file: string, line: number }[],
  *           unitRefs: { id: string, skipped: boolean, file: string, title: string }[],
  *           e2eRefs: { id: string, smoke: boolean, skipped: boolean, file: string, title: string }[] }} input
- * @returns {string[]} 사람이 읽는 오류 목록. 비어 있으면 통과.
+ * @returns {string[]} Human-readable errors. Empty means pass.
  */
 export const findCoverageErrors = ({ cases, unitRefs, e2eRefs }) => {
   const errors = [];
@@ -200,7 +200,7 @@ export const findCoverageErrors = ({ cases, unitRefs, e2eRefs }) => {
     const first = byId.get(testCase.id);
     if (first) {
       errors.push(
-        `${testCase.file}:${testCase.line} ${testCase.id}: 같은 ID 가 ${first.file}:${first.line} 에 이미 있음`,
+        `${testCase.file}:${testCase.line} ${testCase.id}: duplicate ID, already at ${first.file}:${first.line}`,
       );
       continue;
     }
@@ -215,22 +215,22 @@ export const findCoverageErrors = ({ cases, unitRefs, e2eRefs }) => {
   for (const testCase of byId.values()) {
     const where = `${testCase.file}:${testCase.line} ${testCase.id}`;
     if (testCase.kinds.includes('unit') && !unitIds.has(testCase.id)) {
-      errors.push(`${where}: Verify 에 unit 이 있는데 이 ID 의 unit test 가 없음`);
+      errors.push(`${where}: Verify lists unit but no unit test has this ID`);
     }
     if (testCase.kinds.includes('e2e') && !e2eIds.has(testCase.id)) {
-      errors.push(`${where}: Verify 에 e2e 가 있는데 이 ID 의 e2e 테스트가 없음`);
+      errors.push(`${where}: Verify lists e2e but no e2e test has this ID`);
     }
     if (testCase.kinds.includes('smoke') && !smokeIds.has(testCase.id)) {
-      errors.push(`${where}: Verify 에 smoke 가 있는데 제목에 @smoke 가 붙은 이 ID 의 e2e 테스트가 없음`);
+      errors.push(`${where}: Verify lists smoke but no e2e test tagged @smoke has this ID`);
     }
   }
 
   for (const ref of [...unitRefs, ...e2eRefs]) {
     if (ref.skipped) {
-      errors.push(`${ref.file} ${ref.id}: 실행되지 않는 테스트(skip/todo/fixme/fail)는 TC 의 테스트로 인정하지 않음 ("${ref.title}")`);
+      errors.push(`${ref.file} ${ref.id}: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("${ref.title}")`);
     }
     if (!byId.has(ref.id)) {
-      errors.push(`${ref.file} ${ref.id}: 테스트 제목의 ID 가 qa.md 에 없음 ("${ref.title}")`);
+      errors.push(`${ref.file} ${ref.id}: the ID in the test title is not in qa.md ("${ref.title}")`);
     }
   }
 
@@ -238,7 +238,7 @@ export const findCoverageErrors = ({ cases, unitRefs, e2eRefs }) => {
 };
 
 /**
- * `git diff --unified=0` 출력에서 추가되거나 바뀐 줄의 TC ID 를 모은다. 처음 나온 순서를 유지한다.
+ * Collects the TC IDs on added or changed lines of `git diff --unified=0` output, in order of first appearance.
  * @returns {string[]}
  */
 export const extractChangedTcIds = (diff) => {
@@ -250,5 +250,5 @@ export const extractChangedTcIds = (diff) => {
   return [...ids];
 };
 
-/** Playwright `--grep` 에 넘길 정규식. ID 가 없으면 빈 문자열. */
+/** A regex for Playwright `--grep`. An empty string when there are no IDs. */
 export const toGrepPattern = (ids) => (ids.length === 0 ? '' : `\\[(${ids.join('|')})\\]`);

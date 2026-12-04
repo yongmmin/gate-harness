@@ -28,26 +28,26 @@ describe('parseVerify', () => {
   });
 
   it('rejects an empty cell, unknown kinds and duplicates', () => {
-    expect(parseVerify('  ').problems).toEqual(['Verify 칸이 비어 있음']);
+    expect(parseVerify('  ').problems).toEqual(['Verify cell is empty']);
     expect(parseVerify('unit, visual').problems).toEqual([
-      'Verify 값 "visual" 을 알 수 없음 (허용: unit, e2e, smoke, agent, manual)',
+      'unknown Verify value "visual" (allowed: unit, e2e, smoke, agent, manual)',
     ]);
-    expect(parseVerify('unit, unit')).toEqual({ kinds: ['unit'], problems: ['Verify 값 "unit" 이 중복됨'] });
+    expect(parseVerify('unit, unit')).toEqual({ kinds: ['unit'], problems: ['duplicate Verify value "unit"'] });
     expect(parseVerify('Unit').kinds).toEqual([]);
   });
 
   it('matches the whole token, not a kind somewhere inside it', () => {
-    expect(parseVerify('!unit')).toEqual({ kinds: [], problems: ['Verify 값 "!unit" 을 알 수 없음 (허용: unit, e2e, smoke, agent, manual)'] });
+    expect(parseVerify('!unit')).toEqual({ kinds: [], problems: ['unknown Verify value "!unit" (allowed: unit, e2e, smoke, agent, manual)'] });
     expect(parseVerify('unit!').kinds).toEqual([]);
     expect(parseVerify('manual(no hardware)\t')).toEqual({ kinds: ['manual'], problems: [] });
     expect(parseVerify('manual   (no hardware)').problems).toEqual([]);
   });
 
   it('requires a reason for manual and only for manual', () => {
-    expect(parseVerify('manual').problems).toEqual(['manual 은 자동화하지 못하는 사유가 필요함: manual (사유)']);
-    expect(parseVerify('manual ( )').problems).toEqual(['manual 은 자동화하지 못하는 사유가 필요함: manual (사유)']);
-    expect(parseVerify('agent (3D)').problems).toEqual(['"agent" 에는 괄호 사유를 붙이지 않음']);
-    expect(parseVerify('unit ()').problems).toEqual(['"unit" 에는 괄호 사유를 붙이지 않음']);
+    expect(parseVerify('manual').problems).toEqual(['manual needs a reason it cannot be automated: manual (reason)']);
+    expect(parseVerify('manual ( )').problems).toEqual(['manual needs a reason it cannot be automated: manual (reason)']);
+    expect(parseVerify('agent (3D)').problems).toEqual(['"agent" does not take a reason in parentheses']);
+    expect(parseVerify('unit ()').problems).toEqual(['"unit" does not take a reason in parentheses']);
   });
 });
 
@@ -85,7 +85,7 @@ describe('parseQaMarkdown', () => {
     });
   });
 
-  const DROPPED = 'TC 행처럼 보이지만 TC 표로 읽히지 않아 검사되지 않음 (표 중간의 빈 줄, 줄 앞의 | 확인)';
+  const DROPPED = 'looks like a TC row but is not part of a TC table, so it is not checked (look for a blank line inside the table or a missing leading |)';
 
   it('reports rows cut off from their table by a blank line, whichever cell holds the id', () => {
     const first = parseQaMarkdown(qa(['| TC-a-one | x | unit | - |', '', '| TC-a-two | x | unit | - |', '| `TC-a-three` | x | unit | - |', '| not a tc row | x | unit | - |']), 'qa.md');
@@ -108,14 +108,14 @@ describe('parseQaMarkdown', () => {
     for (const header of ['TC-ID', 'TCID', 'tc_id', '**TC ID**']) {
       expect(parseQaMarkdown([`| ${header} | Verify |`, '| --- | --- |', '| TC-a-one | unit |'].join('\n'), 'qa.md')).toEqual({
         cases: [],
-        errors: ['qa.md:1 TC 표의 헤더는 "TC ID" 로 적는다'],
+        errors: ['qa.md:1 the header of a TC table must be written "TC ID"'],
       });
     }
   });
 
   it('leaves other tables and prose alone, even when they mention an id', () => {
     const markdown = [
-      'TC-a-one 은 아래 표에 있다. `TC-a-one | TC-a-two` 처럼 쓰지 않는다.',
+      'TC-a-one is in the table below. Do not write it like `TC-a-one | TC-a-two`.',
       '| Date | TC | Change |',
       '| --- | --- | --- |',
       '| 2030-01-02 | TC-a-one | expected result fixed |',
@@ -131,7 +131,7 @@ describe('parseQaMarkdown', () => {
   });
 
   it('reads tables inside code fences too, so an unclosed fence cannot hide the TCs after it', () => {
-    const markdown = ['```npm run dev:mock``` 으로 띄운다.', '', '```md', '| TC ID | Verify |', '|-|-|', '| TC-a-one | unit |'].join('\n');
+    const markdown = ['```npm run dev:mock``` starts the app.', '', '```md', '| TC ID | Verify |', '|-|-|', '| TC-a-one | unit |'].join('\n');
     expect(parseQaMarkdown(markdown, 'qa.md')).toEqual({
       cases: [{ id: 'TC-a-one', kinds: ['unit'], file: 'qa.md', line: 6 }],
       errors: [],
@@ -141,35 +141,35 @@ describe('parseQaMarkdown', () => {
   it('requires a slug after the domain', () => {
     expect(parseQaMarkdown(qa(['| TC-conjunction | x | unit | - |']), 'qa.md')).toEqual({
       cases: [],
-      errors: ['qa.md:5 TC ID "TC-conjunction" 형식이 잘못됨 (TC-{domain}-{feature-slug})'],
+      errors: ['qa.md:5 invalid TC ID "TC-conjunction" (expected TC-{domain}-{feature-slug})'],
     });
   });
 
   it('only skips a row as a separator when every cell is dashes', () => {
     const { errors } = parseQaMarkdown(qa(['| --- | x | unit | - |', '| ---x | --- | --- | --- |']), 'qa.md');
     expect(errors).toEqual([
-      'qa.md:5 TC ID "---" 형식이 잘못됨 (TC-{domain}-{feature-slug})',
-      'qa.md:6 TC ID "---x" 형식이 잘못됨 (TC-{domain}-{feature-slug})',
+      'qa.md:5 invalid TC ID "---" (expected TC-{domain}-{feature-slug})',
+      'qa.md:6 invalid TC ID "---x" (expected TC-{domain}-{feature-slug})',
     ]);
   });
 
   it('reports a TC table without a Verify column once and reads no rows from it', () => {
     const markdown = ['| TC ID | Test Case |', '| --- | --- |', '| TC-a-one | first |'].join('\n');
-    expect(parseQaMarkdown(markdown, 'qa.md')).toEqual({ cases: [], errors: ['qa.md:1 TC 표에 Verify 칸이 없음'] });
+    expect(parseQaMarkdown(markdown, 'qa.md')).toEqual({ cases: [], errors: ['qa.md:1 TC table has no Verify column'] });
   });
 
   it('reports malformed ids and verify problems with file and line', () => {
     const { cases, errors } = parseQaMarkdown(qa(['| TC-001 one | x | unit | - |', '|  | x | unit | - |', '| TC-a-two | x | visual | - |']), 'qa.md');
     expect(errors).toEqual([
-      'qa.md:5 TC ID "TC-001 one" 형식이 잘못됨 (TC-{domain}-{feature-slug})',
-      'qa.md:6 TC ID "" 형식이 잘못됨 (TC-{domain}-{feature-slug})',
-      'qa.md:7 TC-a-two: Verify 값 "visual" 을 알 수 없음 (허용: unit, e2e, smoke, agent, manual)',
+      'qa.md:5 invalid TC ID "TC-001 one" (expected TC-{domain}-{feature-slug})',
+      'qa.md:6 invalid TC ID "" (expected TC-{domain}-{feature-slug})',
+      'qa.md:7 TC-a-two: unknown Verify value "visual" (allowed: unit, e2e, smoke, agent, manual)',
     ]);
     expect(cases).toEqual([{ id: 'TC-a-two', kinds: [], file: 'qa.md', line: 7 }]);
   });
 
   it('treats a row with too few cells as an empty Verify', () => {
-    expect(parseQaMarkdown(qa(['| TC-a-one |']), 'qa.md').errors).toEqual(['qa.md:5 TC-a-one: Verify 칸이 비어 있음']);
+    expect(parseQaMarkdown(qa(['| TC-a-one |']), 'qa.md').errors).toEqual(['qa.md:5 TC-a-one: Verify cell is empty']);
   });
 });
 
@@ -302,8 +302,8 @@ describe('findCoverageErrors', () => {
 
   it('reports a missing unit test and a missing e2e test separately', () => {
     expect(findCoverageErrors({ cases: [tc('TC-a-one', ['unit', 'e2e'], 5)], unitRefs: [], e2eRefs: [] })).toEqual([
-      'qa.md:5 TC-a-one: Verify 에 unit 이 있는데 이 ID 의 unit test 가 없음',
-      'qa.md:5 TC-a-one: Verify 에 e2e 가 있는데 이 ID 의 e2e 테스트가 없음',
+      'qa.md:5 TC-a-one: Verify lists unit but no unit test has this ID',
+      'qa.md:5 TC-a-one: Verify lists e2e but no e2e test has this ID',
     ]);
   });
 
@@ -314,7 +314,7 @@ describe('findCoverageErrors', () => {
 
   it('requires the @smoke tag for smoke, an untagged e2e test is not enough', () => {
     expect(findCoverageErrors({ cases: [tc('TC-a-one', ['smoke'])], unitRefs: [], e2eRefs: [ref('TC-a-one')] })).toEqual([
-      'qa.md:1 TC-a-one: Verify 에 smoke 가 있는데 제목에 @smoke 가 붙은 이 ID 의 e2e 테스트가 없음',
+      'qa.md:1 TC-a-one: Verify lists smoke but no e2e test tagged @smoke has this ID',
     ]);
     expect(findCoverageErrors({ cases: [tc('TC-a-one', ['smoke'])], unitRefs: [ref('TC-a-one', true)], e2eRefs: [] })).toHaveLength(1);
   });
@@ -322,24 +322,24 @@ describe('findCoverageErrors', () => {
   it('does not count a skipped test, and reports it', () => {
     const skipped = { ...ref('TC-a-one', true), skipped: true };
     expect(findCoverageErrors({ cases: [tc('TC-a-one', ['unit', 'e2e', 'smoke'], 5)], unitRefs: [skipped], e2eRefs: [skipped] })).toEqual([
-      'qa.md:5 TC-a-one: Verify 에 unit 이 있는데 이 ID 의 unit test 가 없음',
-      'qa.md:5 TC-a-one: Verify 에 e2e 가 있는데 이 ID 의 e2e 테스트가 없음',
-      'qa.md:5 TC-a-one: Verify 에 smoke 가 있는데 제목에 @smoke 가 붙은 이 ID 의 e2e 테스트가 없음',
-      't.ts TC-a-one: 실행되지 않는 테스트(skip/todo/fixme/fail)는 TC 의 테스트로 인정하지 않음 ("[TC-a-one] x")',
-      't.ts TC-a-one: 실행되지 않는 테스트(skip/todo/fixme/fail)는 TC 의 테스트로 인정하지 않음 ("[TC-a-one] x")',
+      'qa.md:5 TC-a-one: Verify lists unit but no unit test has this ID',
+      'qa.md:5 TC-a-one: Verify lists e2e but no e2e test has this ID',
+      'qa.md:5 TC-a-one: Verify lists smoke but no e2e test tagged @smoke has this ID',
+      't.ts TC-a-one: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("[TC-a-one] x")',
+      't.ts TC-a-one: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("[TC-a-one] x")',
     ]);
   });
 
   it('reports a duplicated id once, pointing at the first occurrence', () => {
     expect(
       findCoverageErrors({ cases: [tc('TC-a-one', ['agent'], 5), { ...tc('TC-a-one', ['unit'], 2), file: 'other/qa.md' }], unitRefs: [], e2eRefs: [] }),
-    ).toEqual(['other/qa.md:2 TC-a-one: 같은 ID 가 qa.md:5 에 이미 있음']);
+    ).toEqual(['other/qa.md:2 TC-a-one: duplicate ID, already at qa.md:5']);
   });
 
   it('reports test ids that are not in qa.md, from unit and e2e files', () => {
     expect(findCoverageErrors({ cases: [], unitRefs: [ref('TC-a-gone')], e2eRefs: [ref('TC-a-typo')] })).toEqual([
-      't.ts TC-a-gone: 테스트 제목의 ID 가 qa.md 에 없음 ("[TC-a-gone] x")',
-      't.ts TC-a-typo: 테스트 제목의 ID 가 qa.md 에 없음 ("[TC-a-typo] x")',
+      't.ts TC-a-gone: the ID in the test title is not in qa.md ("[TC-a-gone] x")',
+      't.ts TC-a-typo: the ID in the test title is not in qa.md ("[TC-a-typo] x")',
     ]);
   });
 });
