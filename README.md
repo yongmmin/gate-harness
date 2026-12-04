@@ -10,7 +10,7 @@ Built for teams where AI coding agents write code faster than people can check i
 2. **Tests ship inside the feature PR.** If the kind of test a TC calls for is missing, CI fails. Nothing is filled in after the merge.
 3. **The tests are tested too.** Mutation testing breaks the code on purpose to find tests that pass while verifying nothing.
 
-It does not cover writing or reviewing code. That is the job of an agent harness such as [review-harness](https://github.com/yongmmin/review-harness). This one owns the checks that apply the same way to every change entering the repo, whoever wrote it and however. Review covers what you have to read to know; gates cover what must give the same answer every time.
+It does not cover writing code. On a PR, an AI agent (Claude) reviews the diff and leaves comments (`aiReview.yml`), but that review blocks nothing. The gates own the checks that apply the same way to every change entering the repo, whoever wrote it and however. Review covers what you have to read to know; gates cover what must give the same answer every time.
 
 This repo contains no app code, only the gates (`scripts/`) and the files to copy into the adopting repo (`templates/`). See [docs/adopting.md](docs/adopting.md) for how to add it.
 
@@ -34,7 +34,7 @@ The examples and numbers below come from the demo app used during development: o
 ```mermaid
 flowchart LR
   TC["TC<br/>docs/**/qa.md"] --> IMPL["Implement<br/>npm run gates"]
-  IMPL --> PR["PR<br/>ci.yml · verify.yml"]
+  IMPL --> PR["PR<br/>ci.yml · verify.yml · aiReview.yml"]
   PR --> MERGE["Merge<br/>reviewer approval"]
   MERGE --> DEPLOY["Deploy<br/>postDeploy.yml"]
   DEPLOY --> PROD["Production"]
@@ -136,6 +136,7 @@ The first version read source with regexes. Every review found another bypass, a
 | Build | `npm run build` | Build failures | blocking |
 | Mutation | `npm run test:mutation` | Tests that pass while verifying nothing | advisory. On a PR, only changed source and the source next to changed tests. Surviving mutants go to the job summary |
 | Changed-TC e2e | `verify.yml` | UI behaviour of the touched TCs, against the mock app | advisory |
+| AI review | `aiReview.yml` | What takes reading: tests that do not check what their TC says, missed edge cases, mocks that drifted from the real API | advisory. Comments on the PR |
 | Full e2e | `postDeploy.yml` | Every scenario against the deployed server | The basis for promotion. Wiring it to your deploy system is up to you |
 
 Why CI runs it all again after it passed locally: local checks can be skipped before pushing, a run can depend on uncommitted files, and you need the result of merging with what has landed on the default branch in the meantime. This harness installs no git hooks.
@@ -154,6 +155,8 @@ The number of tests, coverage and a rising mutation score are not measured. What
 ## Advisory checks on a PR
 
 The "touched TCs" that `verify.yml` looks at are: TCs whose ID is on an added line of the diff, TCs in changed test files, and TCs in the test file next to a changed source file (`x.ts` → `x.test.ts`). A PR that only changes files with no test next to them is missed, and at most 5 TCs are checked per PR.
+
+`aiReview.yml` runs at the same time. Claude reads the diff with `anthropics/claude-code-action`, skips what the gates already catch, and posts inline comments plus one summary comment. Its answer can differ from run to run, so it stays advisory.
 
 ### Rules live in the checking tool, not in documents
 
@@ -217,6 +220,7 @@ templates/                 Copied as-is to the root of the adopting repo
       ci.yml               PR gates. Only calls frontendGates.yml
       frontendGates.yml    The gates themselves (reusable workflow)
       verify.yml           e2e for changed TCs on the mock app (advisory)
+      aiReview.yml         AI review of the PR diff as comments (advisory)
       postDeploy.yml       Full e2e after deploy (repository_dispatch)
       nightly.yml          Full mutation + flaky test detection
       weekly.yml           Weekly metrics as an issue comment
@@ -242,7 +246,7 @@ The workflows under `templates/.github/` do not run in this repo. There is no ap
 
 The steps for adding it to an existing repo are in [docs/adopting.md](docs/adopting.md). In short: copy `scripts/*.mjs` (without the tests) and the contents of `templates/`, line up the npm scripts the workflows call, and adjust a few settings to your repo's layout. Workflow files alone do not block a merge, so set up branch protection as well.
 
-What the adopting repo needs: Node 24, npm, Vitest, Playwright, and `main` as the default branch. Jest is not supported.
+What the adopting repo needs: Node 24, npm, Vitest, Playwright, `main` as the default branch, and one repository secret for the AI review (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`). Jest is not supported.
 
 To work on this repo itself:
 
@@ -264,7 +268,7 @@ The table below was verified before the split, while the demo app and the script
 | No fixture data in a build with the mock off | Confirmed by searching the build output |
 | Mutation testing | Run locally. 96.80% |
 | Weekly metrics | The aggregation functions are unit tested. The CLI was only checked with a fake `gh` (paging, failing on 403, finding the issue and posting). The version before the rewrite read real GitHub records and produced a table; the current version has not been run against real API responses |
-| The 6 workflows under `templates/.github/` | YAML parsing only. They have never run in Actions. The required check names are unconfirmed too |
+| The 7 workflows under `templates/.github/` | YAML parsing only. They have never run in Actions. The required check names are unconfirmed too |
 | e2e against a deployed server in `postDeploy.yml` | Not run. There was no target server |
 
 Verified again after the split:
@@ -275,7 +279,7 @@ Verified again after the split:
 | The copy commands in [docs/adopting.md](docs/adopting.md) | Run as written on the demo app; `gates` (38 unit tests, 4 TCs linked) and `build` passed. e2e was not run again |
 | Adding it to an existing repo | Not tried on a real repo that already has tests and CI |
 
-Not built: a gate that generates types from OpenAPI and checks the mocks against them, a nightly check for overlapping or contradictory TCs, a link from production errors to issues. They are listed as candidates in [docs/operating.md](docs/operating.md), each with the signal that would justify it. The flow where an agent implements and reviews is out of scope.
+Not built: a gate that generates types from OpenAPI and checks the mocks against them, a nightly check for overlapping or contradictory TCs, a link from production errors to issues. They are listed as candidates in [docs/operating.md](docs/operating.md), each with the signal that would justify it. The flow where an agent implements code is out of scope.
 
 Blocking a merge on TC IDs (`check:tc`) is this project's own design. It was not confirmed as a practice of large teams, and there is no data measuring its effect. Nor is there a measurement showing this setup beats another approach. What was verified is that each gate does block the kind of problem it was meant to. What each stage caught during the build is in [docs/worklog.md](docs/worklog.md).
 

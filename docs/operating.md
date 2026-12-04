@@ -10,6 +10,7 @@ This document says what runs when, and what people do with the results.
 | Every PR | `ci.yml` | typecheck, lint, deps, unit, TC coverage, build | Required checks. Red means no merge |
 | Every PR | mutation in `ci.yml` | Mutation on changed source | Job summary. Blocks nothing |
 | Every PR | `verify.yml` | e2e for the touched TCs, on the mock app | One check. Blocks nothing |
+| Every PR | `aiReview.yml` | Claude reviews the diff for what only reading finds | Inline comments and one summary comment on the PR. Blocks nothing |
 | After deploy | `postDeploy.yml` | Full e2e against the deployed server | The run result. The basis for promotion |
 | Every night | `nightly.yml` | Full mutation, the same tests 5 times (flaky detection), TC comparison against real e2e results | A "Nightly failed" issue on failure |
 | Every Monday | `weekly.yml` | Aggregates the last 7 days of records | A comment on the "Weekly metrics" issue |
@@ -83,4 +84,4 @@ Add these when the metrics give a reason. The order is not fixed.
 
 ## What this harness does not cover
 
-Writing and reviewing code. A flow where an agent implements and another agent reviews before commit is the job of a tool like [review-harness](https://github.com/yongmmin/review-harness). This harness covers the checks that apply the same way to every change entering the repo, whoever wrote it and however, and the cycle for improving those checks. The two catch different problems. Review covers what you have to read to know; gates cover what must give the same answer every time.
+Writing code. This harness covers the checks that apply the same way to every change entering the repo, whoever wrote it and however, and the cycle for improving those checks. The AI review on a PR (`aiReview.yml`) is the one exception that reads for meaning, and it stays advisory because its answer can differ from run to run. Review covers what you have to read to know; gates cover what must give the same answer every time.

@@ -12,7 +12,7 @@ This procedure has only been checked by copying into the demo app used for devel
 | npm, with `package-lock.json` | `actions/setup` runs `npm ci`. For pnpm or yarn, edit `actions/setup/action.yml` |
 | Vitest for unit tests | `check:tc` reads Vitest's JSON report. Jest is not supported |
 | Playwright installed | `check:tc` calls `playwright test --list`. Having no specs is fine, but the package must be there |
-| Default branch `main` | Written into `ci.yml` and `verify.yml`. Change it there if yours differs |
+| Default branch `main` | Written into `ci.yml`, `verify.yml` and `aiReview.yml`. Change it there if yours differs |
 | An app that starts without a backend | `verify.yml` and the nightly e2e start the app through `webServer` in the Playwright config. Without a mock app, leave those two out to begin with |
 
 ## Copy
@@ -83,6 +83,7 @@ Workflow files alone do not block a merge.
 - In the default branch protection, set `gates / static`, `gates / test` and `gates / build` as required checks. Without this, a red CI still merges. A job in a reusable workflow reports as `calling job / job`. Confirm the real names in the PR's check list after the first run.
 - Turn on "Require review from Code Owners".
 - Wire your deploy system to send a `repository_dispatch` on a successful deploy (`event_type: stage-deployed`, `client_payload.url`, `client_payload.sha`). To block promotion on the e2e result, the deploy system also has to look up that run's conclusion.
+- Add one repository secret for `aiReview.yml`: `ANTHROPIC_API_KEY` (an API key) or `CLAUDE_CODE_OAUTH_TOKEN` (made with `claude setup-token`; usage counts against that person's Claude subscription, and the token expires). Set only one. Without either, the AI review fails on every PR, so delete `aiReview.yml` if you do not want it.
 - Create the labels `leak:stage` and `leak:prod`. Put them on the PR that fixes a bug that leaked to the next stage, and fill in the Leak note in the PR template.
 
 ## Check after adopting
