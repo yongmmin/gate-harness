@@ -242,7 +242,7 @@ The workflows under `templates/.github/` do not run in this repo. There is no ap
 
 The steps for adding it to an existing repo are in [docs/adopting.md](docs/adopting.md). In short: copy `scripts/*.mjs` (without the tests) and the contents of `templates/`, line up the npm scripts the workflows call, and adjust a few settings to your repo's layout. Workflow files alone do not block a merge, so set up branch protection as well.
 
-What the adopting repo needs: Node 22, npm, Vitest, Playwright, and `main` as the default branch. Jest is not supported.
+What the adopting repo needs: Node 24, npm, Vitest, Playwright, and `main` as the default branch. Jest is not supported.
 
 To work on this repo itself:
 
@@ -258,7 +258,7 @@ The table below was verified before the split, while the demo app and the script
 
 | Item | Status |
 | --- | --- |
-| `npm run gates`, `npm run build` | Passed locally (Node 22) |
+| `npm run gates`, `npm run build` | Passed locally (Node 24) |
 | 91 unit tests (53 of them for the scripts), 2 e2e tests (mock app, Chromium) | Passed locally |
 | `check:tc` and dependency-cruiser blocking violations | Violations created on purpose and seen to fail (output above, [worklog](docs/worklog.md)) |
 | No fixture data in a build with the mock off | Confirmed by searching the build output |
@@ -281,7 +281,7 @@ Blocking a merge on TC IDs (`check:tc`) is this project's own design. It was not
 
 ## Versions checked
 
-Node 22 · Vitest 5.1 · Playwright 1.65 · Stryker 10.1 · dependency-cruiser 18.9 · MSW 3.0 · Next.js 16.5 (demo app)
+Node 24 · Vitest 5.1 · Playwright 1.65 · Stryker 10.1 · dependency-cruiser 18.9 · MSW 3.0 · Next.js 16.5 (demo app)
 
 ## License
 
