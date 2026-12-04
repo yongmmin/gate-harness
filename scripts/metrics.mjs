@@ -1,5 +1,5 @@
-// 주간 측정의 순수 함수. GitHub 에서 읽어 온 기록을 받아 숫자와 Markdown 을 만든다.
-// 재는 것은 "각 단계가 잡았어야 할 것이 다음 단계로 얼마나 샜는가"이고, 테스트 개수나 커버리지는 재지 않는다.
+// Pure functions for the weekly metrics. They take records read from GitHub and produce numbers and Markdown.
+// They measure how much of what each stage should have caught leaked to the next stage. Test counts and coverage are not measured.
 
 const HOUR = 3_600_000;
 
@@ -27,18 +27,18 @@ const runKey = (repo, branch) => `${repo ?? ''}:${branch}`;
  *             conclusion: string | null, created_at: string, run_attempt: number }[],
  *   verifyRuns: { conclusion: string | null, created_at: string, run_started_at: string, updated_at: string }[],
  *   nightlyRuns: { conclusion: string | null, created_at: string }[],
- * }} input pulls 는 열린 것과 닫힌 것을 모두 담는다.
+ * }} input pulls holds both open and closed pull requests.
  */
 export const summarizeWeek = ({ since, until, pulls, ciRuns, verifyRuns, nightlyRuns }) => {
   const merged = pulls.filter((pull) => pull.merged_at && within(pull.merged_at, since, until));
   const hasLabel = (pull, name) => pull.labels.some((label) => label.name === name);
 
-  // "로컬 gates 를 통과시키고 올렸는가": 이 기간에 열린 PR 마다, 열린 뒤 가장 먼저 끝까지 돈 CI 실행 하나를 본다.
-  // - 기간 전에 열린 PR 의 push 는 첫 실행이 아니므로 세지 않는다.
-  // - concurrency 로 취소된 실행은 결과가 없으므로 건너뛰고 그다음 실행을 본다.
-  // - 포크마다 같은 브랜치 이름을 쓸 수 있어 저장소와 브랜치를 같이 키로 쓴다.
-  // - 다시 돌린 실행(run_attempt > 1)은 첫 시도의 결과가 API 에 남지 않는다. 다시 돌렸다는 것은 대개 첫 시도가
-  //   실패했다는 뜻이라 실패로 센다. 성공한 실행을 일부러 다시 돌린 경우는 과대 계상된다.
+  // "Were local gates passed before pushing?": for each PR opened in the window, take the first CI run that ran to completion after it opened.
+  // - A push to a PR opened before the window is not a first run, so it is not counted.
+  // - A run cancelled by concurrency has no result, so it is skipped and the next run is used.
+  // - Forks can reuse a branch name, so the key is repository plus branch.
+  // - A re-run (run_attempt > 1) leaves no record of its first attempt in the API. A re-run usually means the first attempt
+  //   failed, so it counts as a failure. A successful run that was re-run on purpose is overcounted.
   const firstRunList = pulls
     .filter((pull) => within(pull.created_at, since, until))
     .map((pull) => {
@@ -57,7 +57,7 @@ export const summarizeWeek = ({ since, until, pulls, ciRuns, verifyRuns, nightly
     .filter(Boolean);
   const firstRunFailed = (run) => run.conclusion !== 'success' || run.run_attempt > 1;
 
-  // 취소되거나 건너뛴 실행(draft PR, 새 push 로 밀려난 실행)은 판정이 없으므로 분모에 넣지 않는다.
+  // Cancelled or skipped runs (draft PRs, runs superseded by a new push) have no verdict, so they stay out of the denominator.
   const verify = verifyRuns.filter((run) => within(run.created_at, since, until) && FINISHED.has(run.conclusion));
   const verifyFinished = verify.filter((run) => run.conclusion !== 'timed_out');
   const nightly = nightlyRuns.filter((run) => within(run.created_at, since, until) && FINISHED.has(run.conclusion));
@@ -86,24 +86,24 @@ const number = (value, unit) => (value === null ? '-' : `${value.toFixed(1)}${un
 const ratio = (part, whole) => (whole === 0 ? '-' : `${part}/${whole} (${Math.round((part / whole) * 100)}%)`);
 const pullList = (numbers) => (numbers.length === 0 ? '0' : `${numbers.length} (${numbers.map((n) => `#${n}`).join(', ')})`);
 
-/** 이슈 댓글로 쌓는 한 주 요약. 건수가 적으므로 비율 옆에 항상 분자와 분모를 같이 적는다. */
+/** One week's summary, posted as an issue comment. Counts are small, so every ratio shows its numerator and denominator. */
 export const toMarkdown = (summary, { since, until }) =>
   [
     `### ${day(since)} ~ ${day(until - 1)}`,
     '',
-    '| 단계 | 지표 | 값 |',
+    '| Stage | Metric | Value |',
     '| --- | --- | --- |',
-    `| Local gates | 이 기간에 열린 PR 의 CI 첫 실행이 실패한 비율 | ${ratio(summary.ciFirstRunFailures, summary.ciFirstRuns)} |`,
-    `| PR | 게이트를 통과했는데 배포 후에 걸린 건 (\`leak:stage\`) | ${pullList(summary.leakStage)} |`,
-    `| Deploy | 운영까지 샌 건 (\`leak:prod\`) | ${pullList(summary.leakProd)} |`,
-    `| Advisory | verify 실패 | ${ratio(summary.verifyFailures, summary.verifyRuns)} |`,
-    `| Advisory | verify 가 시간 제한에 끊긴 횟수 | ${ratio(summary.verifyTimedOut, summary.verifyRuns)} |`,
-    `| Advisory | verify 소요 시간 (중앙값) | ${number(summary.verifyMinutesMedian, '분')} |`,
-    `| Nightly | 실패한 밤 | ${ratio(summary.nightlyFailures, summary.nightlyRuns)} |`,
-    `| Overall | 머지된 PR | ${summary.mergedPulls} |`,
-    `| Overall | PR 열림 → 머지 (중앙값) | ${number(summary.leadTimeHoursMedian, '시간')} |`,
-    `| Overall | 리뷰어의 수정 요청 | ${summary.changesRequested} |`,
+    `| Local gates | PRs opened in this window whose first CI run failed | ${ratio(summary.ciFirstRunFailures, summary.ciFirstRuns)} |`,
+    `| PR | Passed the gates, caught after deploy (\`leak:stage\`) | ${pullList(summary.leakStage)} |`,
+    `| Deploy | Leaked to production (\`leak:prod\`) | ${pullList(summary.leakProd)} |`,
+    `| Advisory | verify failures | ${ratio(summary.verifyFailures, summary.verifyRuns)} |`,
+    `| Advisory | verify runs that hit the timeout | ${ratio(summary.verifyTimedOut, summary.verifyRuns)} |`,
+    `| Advisory | verify duration (median) | ${number(summary.verifyMinutesMedian, ' min')} |`,
+    `| Nightly | Failed nights | ${ratio(summary.nightlyFailures, summary.nightlyRuns)} |`,
+    `| Overall | Merged PRs | ${summary.mergedPulls} |`,
+    `| Overall | PR opened → merged (median) | ${number(summary.leadTimeHoursMedian, ' h')} |`,
+    `| Overall | Changes requested by reviewers | ${summary.changesRequested} |`,
     '',
-    '이번 주에 가장 많이 반복된 문제 하나를 고른다. 근거가 한두 건이면 고치지 않고 한 주 더 쌓는다. (docs/operating.md)',
+    'Pick the one problem that repeated most this week. If the evidence is only one or two cases, do not fix it yet; collect another week. (docs/operating.md)',
     '',
   ].join('\n');

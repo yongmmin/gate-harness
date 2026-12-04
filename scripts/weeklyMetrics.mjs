@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// 지난 N일(UTC 자정 기준)의 GitHub 기록을 읽어 주간 측정을 출력한다. --post 를 주면 "Weekly metrics" 이슈에 댓글로 쌓는다.
-// 사용: GITHUB_REPOSITORY=owner/repo node scripts/weeklyMetrics.mjs [--days 7] [--post]
-// gh CLI 와 토큰(GH_TOKEN)이 필요하다. API 오류는 삼키지 않고 실패한다: 빈 표가 "문제 없음"으로 읽히면 안 된다.
+// Reads the last N days (aligned to UTC midnight) of GitHub records and prints the weekly metrics. With --post, it appends them as a comment on the "Weekly metrics" issue.
+// Usage: GITHUB_REPOSITORY=owner/repo node scripts/weeklyMetrics.mjs [--days 7] [--post]
+// Needs the gh CLI and a token (GH_TOKEN). API errors are not swallowed, it fails: an empty table must not read as "no problems".
 import { execFileSync } from 'node:child_process';
 import process from 'node:process';
 
@@ -11,19 +11,19 @@ const ISSUE_TITLE = 'Weekly metrics';
 const DAY = 86_400_000;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
-// GitHub 은 created 로 거른 워크플로 실행 목록을 1,000건까지만 돌려준다. 그 이상이면 조용히 잘리므로 실패시킨다.
+// GitHub returns at most 1,000 workflow runs for a created filter. Beyond that the list is cut silently, so fail instead.
 const RUN_SEARCH_LIMIT = 1000;
 
 const repo = process.env.GITHUB_REPOSITORY;
 if (!repo) {
-  console.error('GITHUB_REPOSITORY=owner/repo 가 필요함');
+  console.error('GITHUB_REPOSITORY=owner/repo is required');
   process.exit(2);
 }
 const args = process.argv.slice(2);
 const daysFlag = args.indexOf('--days');
 const days = daysFlag === -1 ? 7 : Number(args[daysFlag + 1]);
 if (!(days > 0)) {
-  console.error('--days 는 양수여야 함');
+  console.error('--days must be a positive number');
   process.exit(2);
 }
 
@@ -36,7 +36,7 @@ const gh = (path, extra = []) =>
     }),
   );
 
-/** 페이지를 끝까지 읽는다. keepGoing 이 false 를 돌려주면 그 페이지에서 멈춘다. */
+/** Reads every page. Stops at the page where keepGoing returns false. */
 const pages = (path, { pick = (body) => body, keepGoing = () => true } = {}) => {
   const items = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
@@ -44,15 +44,15 @@ const pages = (path, { pick = (body) => body, keepGoing = () => true } = {}) => 
     items.push(...batch);
     if (batch.length < PAGE_SIZE || !keepGoing(batch)) return items;
   }
-  throw new Error(`${path}: ${MAX_PAGES * PAGE_SIZE}건을 넘어 끝까지 읽지 못함`);
+  throw new Error(`${path}: more than ${MAX_PAGES * PAGE_SIZE} items, could not read to the end`);
 };
 
-// 창을 UTC 자정에 맞춘다. 스케줄이 늦게 돌아도 주 사이에 겹치거나 비는 구간이 생기지 않는다.
+// Align the window to UTC midnight, so a late schedule run leaves no overlap or gap between weeks.
 const until = Math.floor(Date.now() / DAY) * DAY;
 const since = until - days * DAY;
 const created = encodeURIComponent(`>=${new Date(since).toISOString().slice(0, 10)}`);
 
-// 워크플로 파일이 아직 없는 레포(404)만 빈 목록으로 본다. 권한 오류 같은 나머지는 그대로 실패시킨다.
+// Only a repo that does not have the workflow file yet (404) counts as an empty list. Anything else, such as a permission error, fails.
 const runs = (workflow) => {
   try {
     gh(`repos/${repo}/actions/workflows/${workflow}`);
@@ -64,12 +64,12 @@ const runs = (workflow) => {
     pick: (body) => body.workflow_runs,
   });
   if (found.length >= RUN_SEARCH_LIMIT) {
-    throw new Error(`${workflow}: 실행이 ${RUN_SEARCH_LIMIT}건 이상이라 전부 읽지 못함. --days 를 줄인다`);
+    throw new Error(`${workflow}: ${RUN_SEARCH_LIMIT} or more runs, could not read them all. Lower --days`);
   }
   return found;
 };
 
-// 최근에 바뀐 순서로 읽다가 창보다 오래된 페이지에서 멈춘다. 이 기간에 열렸거나 머지된 PR 은 모두 그 안에 있다.
+// Read in most-recently-updated order and stop at the first page older than the window. Every PR opened or merged in the window is in there.
 const touched = pages(`repos/${repo}/pulls?state=all&sort=updated&direction=desc`, {
   keepGoing: (batch) => Date.parse(batch.at(-1).updated_at) >= since,
 });
@@ -108,7 +108,7 @@ if (args.includes('--post')) {
       '-f',
       `title=${ISSUE_TITLE}`,
       '-f',
-      'body=매주 한 번 측정 결과가 댓글로 쌓인다. 읽는 법과 다음 행동은 docs/operating.md 참조.',
+      'body=Metrics are appended here as a comment once a week. See docs/operating.md for how to read them and what to do next.',
     ]);
   gh(`repos/${repo}/issues/${issue.number}/comments`, ['-f', `body=${markdown}`]);
   console.log(`posted to #${issue.number}`);

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// qa.md 의 TC 마다 Verify 값에 맞는 테스트가 있는지, 테스트의 [TC ID] 가 qa.md 에 있는지 검사한다.
-// 테스트 쪽은 소스를 읽지 않고 러너에게 묻는다.
-//   unit: `npm run test` 가 남긴 Vitest JSON 리포트 (실제로 실행된 테스트와 상태)
-//   e2e:  기본은 `playwright test --list` (수집된 목록. 브라우저를 띄우지 않는다)
-//         --e2e-report <파일> 을 주면 실제 실행 결과를 본다 (실행 중에 정해지는 skip 까지 보인다)
+// Checks that every TC in qa.md has the tests its Verify value calls for, and that every [TC ID] in a test exists in qa.md.
+// For the test side it asks the runner instead of reading source.
+//   unit: the Vitest JSON report left by `npm run test` (the tests that actually ran, with their status)
+//   e2e:  by default `playwright test --list` (the collected list; no browser is launched)
+//         with --e2e-report <file>, real run results are used (skips decided at run time become visible too)
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -19,26 +19,26 @@ import {
 
 const root = process.cwd();
 const config = JSON.parse(readFileSync(join(root, 'tc.config.json'), 'utf8'));
-// 모르는 인자나 값이 빠진 인자는 거부한다. 오타 하나로 실행 결과 대조가 조용히 목록 모드로 바뀌면 안 된다.
+// Unknown arguments and arguments missing a value are rejected: one typo must not silently turn a run-result check into list mode.
 let e2eReportPath = null;
 try {
   const { values } = parseArgs({ options: { 'e2e-report': { type: 'string' } }, strict: true, allowPositionals: false });
   e2eReportPath = values['e2e-report'] ?? null;
-  if (e2eReportPath === '') throw new Error('--e2e-report 의 값이 비어 있음');
+  if (e2eReportPath === '') throw new Error('--e2e-report has an empty value');
 } catch (error) {
-  console.error(`사용: node scripts/checkTcCoverage.mjs [--e2e-report <파일>]\n${error.message}`);
+  console.error(`usage: node scripts/checkTcCoverage.mjs [--e2e-report <file>]\n${error.message}`);
   process.exit(2);
 }
 
 const fail = (message) => {
-  console.error(`check:tc 실패\n\n  ✗ ${message}`);
+  console.error(`check:tc failed\n\n  ✗ ${message}`);
   process.exit(1);
 };
 const readJson = (path, label) => {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch (error) {
-    return fail(`${label} 을 읽지 못함: ${error.message}`);
+    return fail(`could not read ${label}: ${error.message}`);
   }
 };
 
@@ -50,7 +50,7 @@ const walk = (dir) => {
     return [join(dir, entry.name)];
   });
 };
-// 파일을 지우거나 옮기면 남은 파일의 mtime 은 그대로고 디렉터리의 mtime 만 바뀐다. 그래서 디렉터리도 같이 본다.
+// Deleting or moving a file leaves the other files' mtime alone and changes only the directory's. So directories are checked too.
 const walkWithDirs = (dir) => [
   dir,
   ...readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -60,24 +60,24 @@ const walkWithDirs = (dir) => [
 ];
 const toPosix = (file) => relative(root, file).split(sep).join('/');
 
-// --- unit: Vitest 리포트
-// 리포트가 지금의 소스를 돌린 결과인지 세 가지로 확인한다: 입력 파일보다 새로운가, 디스크의 테스트 파일과
-// 리포트의 파일 목록이 같은가, 실패 없이 끝났는가.
+// --- unit: Vitest report
+// Three checks that the report came from the current source: is it newer than the input files, does its file list match
+// the test files on disk, and did the run finish without failures.
 const reportPath = join(root, config.unitReport);
-if (!existsSync(reportPath)) fail(`${config.unitReport} 이 없음. 먼저 npm run test 를 돌린다`);
+if (!existsSync(reportPath)) fail(`${config.unitReport} is missing. Run npm run test first`);
 const reportTime = statSync(reportPath).mtimeMs;
 const unitInputs = config.unitInputs.flatMap((input) => {
   const path = join(root, input);
-  if (!existsSync(path)) return fail(`tc.config.json 의 unitInputs 에 적힌 ${input} 이 없음`);
+  if (!existsSync(path)) return fail(`${input}, listed under unitInputs in tc.config.json, does not exist`);
   return statSync(path).isDirectory() ? walkWithDirs(path) : [path];
 });
 const newerInput = unitInputs.find((file) => statSync(file).mtimeMs > reportTime);
 if (newerInput) {
-  fail(`${toPosix(newerInput)} 이 ${config.unitReport} 보다 새로움. npm run test 를 다시 돌린다`);
+  fail(`${toPosix(newerInput)} is newer than ${config.unitReport}. Run npm run test again`);
 }
 const report = readJson(reportPath, config.unitReport);
 if (report.success !== true) {
-  fail(`${config.unitReport} 은 실패한 실행의 리포트임. unit 테스트를 통과시킨 뒤 다시 돌린다`);
+  fail(`${config.unitReport} is the report of a failed run. Make the unit tests pass, then run again`);
 }
 const posixRoot = root.split(sep).join('/');
 const reported = new Set(
@@ -94,16 +94,16 @@ const onDisk = new Set(
 const neverRan = [...onDisk].filter((file) => !reported.has(file));
 const gone = [...reported].filter((file) => !onDisk.has(file));
 if (neverRan.length > 0) {
-  fail(`${neverRan[0]} 이 ${config.unitReport} 에 없음. 러너가 이 파일을 돌리지 않았다 (vitest 의 include/exclude 확인)`);
+  fail(`${neverRan[0]} is not in ${config.unitReport}. The runner did not run this file (check the vitest include/exclude)`);
 }
 if (gone.length > 0) {
-  fail(`${config.unitReport} 에 있는 ${gone[0]} 이 디스크에 없음. npm run test 를 다시 돌린다`);
+  fail(`${gone[0]}, listed in ${config.unitReport}, is not on disk. Run npm run test again`);
 }
 const unitRefs = refsFromVitestReport(report, posixRoot);
 
-// --- e2e: Playwright 목록 또는 실행 결과
+// --- e2e: Playwright listing or run results
 const listE2e = () => {
-  // 스펙이 stdout 에 찍는 글자와 섞이지 않게 JSON 은 파일로 받는다.
+  // The JSON goes to a file so it does not mix with whatever the specs print to stdout.
   const output = join(root, dirname(config.unitReport), 'e2eList.json');
   mkdirSync(dirname(output), { recursive: true });
   rmSync(output, { force: true });
@@ -119,13 +119,13 @@ const listE2e = () => {
     failure = error;
   }
   if (!existsSync(output)) {
-    const reason = failure ? String(failure.stderr || failure.message).trim().split('\n')[0] : '리포트가 만들어지지 않음';
-    return fail(`playwright test --list 실패: ${reason}`);
+    const reason = failure ? String(failure.stderr || failure.message).trim().split('\n')[0] : 'no report was produced';
+    return fail(`playwright test --list failed: ${reason}`);
   }
-  const listed = readJson(output, 'playwright 목록');
-  // 스펙이 하나도 없는 레포는 오류가 아니다. e2e 가 필요한 TC 가 있으면 아래 대조에서 걸린다.
+  const listed = readJson(output, 'the playwright listing');
+  // A repo with no specs at all is not an error. A TC that needs e2e is caught by the comparison below.
   const errors = (listed.errors ?? []).filter((error) => !/^Error: No tests found/.test(error.message));
-  if (errors.length > 0) fail(`e2e 스펙을 읽지 못함: ${errors[0].message.split('\n')[0]}`);
+  if (errors.length > 0) fail(`could not load the e2e specs: ${errors[0].message.split('\n')[0]}`);
   return listed;
 };
 const e2eSource = e2eReportPath ? readJson(resolve(root, e2eReportPath), e2eReportPath) : listE2e();
@@ -137,9 +137,9 @@ const qaFiles = walk(join(root, config.qaDir)).filter(
 );
 const parsed = qaFiles.map((file) => {
   const result = parseQaMarkdown(readFileSync(file, 'utf8'), toPosix(file));
-  // 표 형식이 깨져 한 건도 읽히지 않은 파일이 통과로 보이지 않게 한다.
+  // A file whose table is broken so badly that no TC was read must not look like a pass.
   if (result.cases.length === 0 && result.errors.length === 0) {
-    result.errors.push(`${toPosix(file)} TC 가 한 건도 읽히지 않음`);
+    result.errors.push(`${toPosix(file)} no TC could be read`);
   }
   return result;
 });
@@ -149,15 +149,15 @@ const errors = [
   ...parsed.flatMap((result) => result.errors),
   ...findCoverageErrors({ cases, unitRefs, e2eRefs }),
 ];
-if (qaFiles.length === 0) errors.push(`${config.qaDir}/ 아래에 ${config.qaFileName} 이 없음`);
+if (qaFiles.length === 0) errors.push(`no ${config.qaFileName} under ${config.qaDir}/`);
 
 if (errors.length > 0) {
-  console.error(`check:tc 실패 (${errors.length}건)\n`);
+  console.error(`check:tc failed (${errors.length})\n`);
   for (const error of errors) console.error(`  ✗ ${error}`);
   process.exit(1);
 }
 
 console.log(
-  `check:tc 통과: TC ${cases.length}건, unit 테스트 ${unitRefs.length}건, e2e 테스트 ${e2eRefs.length}건이 TC 에 연결됨` +
-    (e2eReportPath ? ' (e2e 는 실행 결과 기준)' : ''),
+  `check:tc passed: ${cases.length} TCs, ${unitRefs.length} unit tests and ${e2eRefs.length} e2e tests linked to a TC` +
+    (e2eReportPath ? ' (e2e from run results)' : ''),
 );
