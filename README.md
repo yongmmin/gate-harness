@@ -282,3 +282,7 @@ Blocking a merge on TC IDs (`check:tc`) is this project's own design. It was not
 ## Versions checked
 
 Node 22 · Vitest 5.1 · Playwright 1.65 · Stryker 10.1 · dependency-cruiser 18.9 · MSW 3.0 · Next.js 16.5 (demo app)
+
+## License
+
+[MIT](LICENSE)
