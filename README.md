@@ -1,8 +1,26 @@
 # gate-harness
 
-**Merge gates that tie every QA test case to a test that actually runs.** A set of scripts and GitHub Actions workflows you copy into an existing frontend repo. A row in your QA sheet (`qa.md`) cannot merge without the test it calls for.
+**Quality gates for repos where AI agents write the code.** A set of scripts and GitHub Actions workflows you copy into an existing frontend repo. A row in your QA sheet (`qa.md`) cannot merge without a test that actually runs.
 
-It covers the gates that run on every PR, the checks that run every night, the metrics that pile up every week, and the routine for fixing the gates from those results.
+<p align="center">
+  <img src="docs/images/flow.png" width="640" alt="What runs from local development to production. On a PR, ci (static, test, build) blocks the merge, while mutation, verify and the AI review only report. ci runs again after the merge. postDeploy runs the full e2e on stage. Nightly and weekly runs happen on a schedule.">
+</p>
+
+## What a blocked PR looks like
+
+A TC in `qa.md` says its `Verify` is `unit`, but its tests are only there in skipped form. `npm run check:tc` exits with 1, and the PR cannot merge:
+
+```
+check:tc failed (3)
+
+  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify lists unit but no unit test has this ID
+  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("[TC-conjunction-new-thing] matches **/a.ts")
+  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("suite [TC-conjunction-new-thing] inside")
+```
+
+The second line is an `it.skip.each`, the third a test inside `describe.skip`. Tests are judged from what the runner actually ran, not from the source text.
+
+## Why
 
 Built for teams where AI coding agents write code faster than people can check it. When that happens the bottleneck moves to QA, and tests written by an agent pass easily. The harness makes three decisions for that situation.
 
@@ -10,11 +28,36 @@ Built for teams where AI coding agents write code faster than people can check i
 2. **Tests ship inside the feature PR.** If the kind of test a TC calls for is missing, CI fails. Nothing is filled in after the merge.
 3. **The tests are tested too.** Mutation testing breaks the code on purpose to find tests that pass while verifying nothing.
 
+It covers the gates that run on every PR, the checks that run every night, the metrics that pile up every week, and the routine for fixing the gates from those results.
+
 It does not cover writing code. On a PR, an AI agent (Claude) reviews the diff and leaves comments (`aiReview.yml`), but that review blocks nothing. The gates own the checks that apply the same way to every change entering the repo, whoever wrote it and however. Review covers what you have to read to know; gates cover what must give the same answer every time.
 
-This repo contains no app code, only the gates (`scripts/`) and the files to copy into the adopting repo (`templates/`). See [docs/adopting.md](docs/adopting.md) for how to add it.
+## Usage
 
-The examples and numbers below come from the demo app used during development: one Next.js screen that lists satellite conjunctions with a DCA (distance of closest approach) range filter, all on fake data. That app is only a local sandbox (`playground/`) and is not in the repo.
+Run this at the root of the repo you are adding it to. `HARNESS` is where you cloned this repo.
+
+```bash
+HARNESS=../gate-harness
+mkdir -p scripts
+cp "$HARNESS"/scripts/{checkTcCoverage,tcCoverage,changedTcIds,mutationSummary,metrics,weeklyMetrics}.mjs scripts/
+cp -Rn "$HARNESS"/templates/. .
+```
+
+Then line up the npm scripts the workflows call, adjust a few settings to your repo's layout, and set up branch protection, because workflow files alone do not block a merge. The full steps are in [docs/adopting.md](docs/adopting.md).
+
+What the adopting repo needs: Node 24, npm, Vitest, Playwright, `main` as the default branch, and one repository secret for the AI review (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`). Jest is not supported.
+
+To work on this repo itself:
+
+```bash
+npm ci
+npm test                # unit tests of the gate scripts
+npm run test:mutation   # mutation tests of the scripts
+```
+
+This repo contains no app code, only the gates (`scripts/`) and the files to copy into the adopting repo (`templates/`).
+
+The examples and numbers in this README come from the demo app used during development: one Next.js screen that lists satellite conjunctions with a DCA (distance of closest approach) range filter, all on fake data. That app is only a local sandbox (`playground/`) and is not in the repo.
 
 ## Contents
 
@@ -26,7 +69,6 @@ The examples and numbers below come from the demo app used during development: o
 - [The mock app](#the-mock-app)
 - [What mutation testing actually found](#what-mutation-testing-actually-found)
 - [Layout](#layout)
-- [Usage](#usage)
 - [What was verified and what was not](#what-was-verified-and-what-was-not)
 
 ## The path a change takes
@@ -80,17 +122,7 @@ test('[TC-conjunction-search-dca-range] the DCA filter narrows the list to the r
 
 `npm run check:tc` (`scripts/checkTcCoverage.mjs`) compares the two. For the test side it does not read source text; it asks the runner. For unit tests it reads the Vitest JSON report left by `npm run test` (the tests that actually ran, with their status), and for e2e it reads `playwright test --list` (the collected tests).
 
-Below is the real output after adding a TC whose `Verify` is `unit` and adding its tests only in skipped form. The exit code is 1.
-
-```
-check:tc failed (3)
-
-  ✗ docs/conjunction/qa.md:17 TC-conjunction-new-thing: Verify lists unit but no unit test has this ID
-  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("[TC-conjunction-new-thing] matches **/a.ts")
-  ✗ src/utils/conjunction/zz.test.ts TC-conjunction-new-thing: a test that does not run (skip/todo/fixme/fail) does not count as a test for the TC ("suite [TC-conjunction-new-thing] inside")
-```
-
-The second line is an `it.skip.each`, the third a test inside `describe.skip`.
+Adding a TC whose `Verify` is `unit`, with its tests only in skipped form, gives the output in [What a blocked PR looks like](#what-a-blocked-pr-looks-like).
 
 ### Verify values
 
@@ -236,25 +268,12 @@ docs/
   adopting.md              How to add it to an existing repo
   operating.md             The weekly loop, when to add or promote a gate, candidates for later
   worklog.md               What each stage actually caught while this was built
+  images/flow.png          The diagram at the top of this README
 .github/workflows/ci.yml   This repo's own CI. Runs only the scripts' unit tests
 playground/                Not tracked. A local demo app for trying the install
 ```
 
 The workflows under `templates/.github/` do not run in this repo. There is no app here, so they would all fail if they sat in `.github/`.
-
-## Usage
-
-The steps for adding it to an existing repo are in [docs/adopting.md](docs/adopting.md). In short: copy `scripts/*.mjs` (without the tests) and the contents of `templates/`, line up the npm scripts the workflows call, and adjust a few settings to your repo's layout. Workflow files alone do not block a merge, so set up branch protection as well.
-
-What the adopting repo needs: Node 24, npm, Vitest, Playwright, `main` as the default branch, and one repository secret for the AI review (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`). Jest is not supported.
-
-To work on this repo itself:
-
-```bash
-npm ci
-npm test                # unit tests of the gate scripts
-npm run test:mutation   # mutation tests of the scripts
-```
 
 ## What was verified and what was not
 
