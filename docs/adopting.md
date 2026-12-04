@@ -8,7 +8,7 @@ This procedure has only been checked by copying into the demo app used for devel
 
 | Item | Why |
 | --- | --- |
-| Node 22, with `.nvmrc` at the root | `actions/setup` installs Node from `.nvmrc` |
+| Node 24, with `.nvmrc` at the root | `actions/setup` installs Node from `.nvmrc` |
 | npm, with `package-lock.json` | `actions/setup` runs `npm ci`. For pnpm or yarn, edit `actions/setup/action.yml` |
 | Vitest for unit tests | `check:tc` reads Vitest's JSON report. Jest is not supported |
 | Playwright installed | `check:tc` calls `playwright test --list`. Having no specs is fine, but the package must be there |
