@@ -1,0 +1,54 @@
+# Advisory. An AI agent (Claude) reviews the PR diff and leaves comments on the PR. Do not make it a required check.
+# It runs at the same time as verify.yml. The gates answer what must come out the same every time;
+# this review covers what you have to read to know, such as whether a test really checks what its TC says.
+# Needs one repository secret: ANTHROPIC_API_KEY (an API key) or CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`,
+# billed to that person's Claude subscription). Set only one. PRs from forks are skipped, because they get no secrets.
+name: AI review
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ai-review-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write # to post review comments
+  id-token: write # the action exchanges the GitHub OIDC token for its own GitHub token
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: anthropics/claude-code-action@v1
+        with:
+          # An unset secret is an empty string, so only the one you set is used.
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request. The PR branch is already checked out. Read the diff with `gh pr diff`.
+
+            CI already runs typecheck, lint, import rules (dependency-cruiser), unit tests, the TC check (check:tc) and the build.
+            Do not report what those catch. Look for what only reading finds:
+            - Tests that pass without checking the behaviour their TC in docs/**/qa.md describes (no assertion, wrong assertion, a missing boundary case)
+            - A TC row that was added or changed without the behaviour or test changing with it, or the other way round
+            - Bugs: wrong conditions, missed edge cases, error handling that loses data
+            - Mock data or handlers under test/ that no longer match what the real API returns
+            - Security problems
+
+            Use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`) for a problem on a specific line.
+            Post one summary with `gh pr comment`. If you found nothing worth fixing, say so in one line.
+          claude_args: |
+            --model claude-opus-5-5
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
