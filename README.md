@@ -3,7 +3,7 @@
 **Quality gates for repos where AI agents write the code.** A set of scripts and GitHub Actions workflows you copy into an existing frontend repo. A row in your QA sheet (`qa.md`) cannot merge without a test that actually runs.
 
 <p align="center">
-  <img src="docs/images/flow.png" width="640" alt="What runs from local development to production. On a PR, ci (static, test, build) blocks the merge, while mutation, verify and the AI review only report. ci runs again after the merge. postDeploy runs the full e2e on stage. Nightly and weekly runs happen on a schedule.">
+  <img src="docs/images/flow.png" width="640" alt="What runs from local development to production. On a PR, ci (static, test, build) blocks the merge, while the risk label, mutation, verify and the AI review only report. ci runs again after the merge. postDeploy runs the full e2e on stage. Nightly and weekly runs happen on a schedule.">
 </p>
 
 ## What a blocked PR looks like
@@ -275,6 +275,7 @@ docs/
   operating.md             The weekly loop, when to add or promote a gate, candidates for later
   worklog.md               What each stage actually caught while this was built
   images/flow.png          The diagram at the top of this README
+  images/flow.svg          Its source. images/render.sh rebuilds the PNG
 .github/workflows/ci.yml   This repo's own CI. Runs only the scripts' unit tests
 playground/                Not tracked. A local demo app for trying the install
 ```
