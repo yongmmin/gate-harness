@@ -10,6 +10,7 @@ This document says what runs when, and what people do with the results.
 | Every PR | `ci.yml` | typecheck, lint, deps, unit, TC coverage, build | Required checks. Red means no merge |
 | Every PR | mutation in `ci.yml` | Mutation on changed source | Job summary. Blocks nothing |
 | Every PR | `verify.yml` | e2e for the touched TCs, on the mock app | One check. Blocks nothing |
+| Every PR | `risk.yml` | Grades the PR from changed paths and size | A `risk:low`, `risk:medium` or `risk:high` label. Blocks nothing |
 | Every PR | `aiReview.yml` | Claude reviews the diff for what only reading finds | Inline comments and one summary comment on the PR. Blocks nothing |
 | After deploy | `postDeploy.yml` | Full e2e against the deployed server | The run result. The basis for promotion |
 | Every night | `nightly.yml` | Full mutation, the same tests 5 times (flaky detection), TC comparison against real e2e results | A "Nightly failed" issue on failure |
@@ -27,6 +28,7 @@ They measure how much of what each stage should have caught leaked to the next s
 | verify runs that hit the timeout | The scope (5 TCs per PR) is too large, or the mock app is slow to start |
 | Failed nights | A flaky test appeared, or the mutation score dropped below the floor |
 | PR lead time, changes requested | The overall metrics for whether the gates are saving people time |
+| Merged PRs by risk label | Almost everything is `risk:high`: `sensitive` in `tc.config.json` is too wide, and the grade stops telling PRs apart. Almost nothing is: check that the paths that matter are listed |
 
 Definitions to know before reading the numbers:
 
@@ -38,7 +40,7 @@ Definitions to know before reading the numbers:
 
 What is not measured: the number of tests, coverage, a rising mutation score. An agent can raise those numbers easily, so an improvement means nothing. The mutation score is used only as a floor.
 
-`leak:stage` and `leak:prod` are labels a person adds. Put them on the PR that fixes a bug that leaked to the next stage, and fill in the Leak note in the PR template (where it was found, where it should have been caught, which gate to fix). Without that one line, the metrics know the count and not the cause.
+`leak:stage` and `leak:prod` are labels a person adds. Put them on the PR that fixes a bug that leaked to the next stage, and fill in the Leak note in the PR template (where it was found, which PR caused it and its risk label, where it should have been caught, which gate to fix). Without that one line, the metrics know the count and not the cause.
 
 ### What these metrics cannot tell you
 
@@ -81,6 +83,7 @@ Add these when the metrics give a reason. The order is not fixed.
 | Run the full e2e on a PR when `test/` changes | Changes to mock handlers or fixture data are only caught after deploy |
 | A nightly check for overlapping or contradictory TCs | `qa.md` has grown and the same behaviour has TCs under several IDs. It takes reading for meaning, so it needs an agent |
 | Linking production errors to issues | `leak:prod` is only ever found through user reports |
+| Auto-merge `risk:low` PRs once CI passes (GitHub's own auto-merge, so required checks still apply) | Several weeks of Leak notes where no leak was caused by a `risk:low` PR, and people already approve `risk:low` PRs without reading them |
 
 ## What this harness does not cover
 

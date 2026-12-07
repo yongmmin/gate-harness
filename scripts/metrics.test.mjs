@@ -26,6 +26,7 @@ describe('summarizeWeek', () => {
       changesRequested: 0,
       leakStage: [],
       leakProd: [],
+      mergedByRisk: { low: 0, medium: 0, high: 0 },
       ciFirstRuns: 0,
       ciFirstRunFailures: 0,
       verifyRuns: 0,
@@ -54,6 +55,21 @@ describe('summarizeWeek', () => {
     expect(summary.changesRequested).toBe(3);
     expect(summary.leakStage).toEqual([1]);
     expect(summary.leakProd).toEqual([2]);
+  });
+
+  it('counts merged pulls in the window by risk label, leaving out pulls with none', () => {
+    const summary = summarizeWeek({
+      ...empty,
+      pulls: [
+        pull(1, '2030-01-08T00:00:00Z', '2030-01-08T01:00:00Z', ['risk:low']),
+        pull(2, '2030-01-08T00:00:00Z', '2030-01-08T01:00:00Z', ['risk:low', 'leak:stage']),
+        pull(3, '2030-01-08T00:00:00Z', '2030-01-08T01:00:00Z', ['risk:high']),
+        pull(4, '2030-01-08T00:00:00Z', '2030-01-08T01:00:00Z'),
+        pull(5, '2030-01-08T00:00:00Z', null, ['risk:medium']),
+        pull(6, '2030-01-01T00:00:00Z', '2030-01-06T00:00:00Z', ['risk:medium']),
+      ],
+    });
+    expect(summary.mergedByRisk).toEqual({ low: 2, medium: 0, high: 1 });
   });
 
   it('takes the median of an even count as the mean of the middle two', () => {
@@ -189,6 +205,7 @@ describe('toMarkdown', () => {
     expect(busy).toContain('| Advisory | verify duration (median) | 6.3 min |');
     expect(busy).toContain('| Nightly | Failed nights | 0/7 (0%) |');
     expect(busy).toContain('| Overall | Merged PRs | 5 |');
+    expect(quiet).toContain('| Overall | Merged PRs by risk label (low / medium / high) | 0 / 0 / 0 |');
     expect(busy).toContain('| Overall | PR opened → merged (median) | 7.0 h |');
     expect(busy).toContain('| Overall | Changes requested by reviewers | 3 |');
   });

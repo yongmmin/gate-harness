@@ -18,6 +18,7 @@
 <!-- Bug-fix PRs only. Add the label `leak:stage` or `leak:prod`. -->
 
 - Found in:
+- Caused by (PR # and its `risk:` label):
 - Should have been caught at:
 - Cause:
 - Action (which gate to fix):

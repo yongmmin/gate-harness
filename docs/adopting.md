@@ -12,7 +12,7 @@ This procedure has only been checked by copying into the demo app used for devel
 | npm, with `package-lock.json` | `actions/setup` runs `npm ci`. For pnpm or yarn, edit `actions/setup/action.yml` |
 | Vitest for unit tests | `check:tc` reads Vitest's JSON report. Jest is not supported |
 | Playwright installed | `check:tc` calls `playwright test --list`. Having no specs is fine, but the package must be there |
-| Default branch `main` | Written into `ci.yml`, `verify.yml` and `aiReview.yml`. Change it there if yours differs |
+| Default branch `main` | Written into `ci.yml`, `verify.yml`, `risk.yml` and `aiReview.yml`. Change it there if yours differs |
 | An app that starts without a backend | `verify.yml` and the nightly e2e start the app through `webServer` in the Playwright config. Without a mock app, leave those two out to begin with |
 
 ## Copy
@@ -22,12 +22,12 @@ Run this at the root of the repo you are adding it to. `HARNESS` is where you cl
 ```bash
 HARNESS=../gate-harness
 mkdir -p scripts
-cp "$HARNESS"/scripts/{checkTcCoverage,tcCoverage,changedTcIds,mutationSummary,metrics,weeklyMetrics}.mjs scripts/
+cp "$HARNESS"/scripts/{checkTcCoverage,tcCoverage,changedTcIds,mutationSummary,metrics,weeklyMetrics,risk,prRisk}.mjs scripts/
 cp -Rn "$HARNESS"/templates/. .
 ```
 
-- The first `cp` overwrites. The six files in `scripts/` belong to the harness, and you run the same command again to upgrade. If you already have a file with one of those names, move it first.
-- The `-n` on the second `cp` does not overwrite existing files. Files you already had, such as `CODEOWNERS`, the PR template and `.gitattributes`, are skipped, so merge their contents by hand.
+- The first `cp` overwrites. The eight files in `scripts/` belong to the harness, and you run the same command again to upgrade. If you already have a file with one of those names, move it first.
+- The `-n` on the second `cp` does not overwrite existing files. Files you already had, such as `CODEOWNERS`, the PR template and `.gitattributes`, are skipped, so merge their contents by hand. When upgrading, `tc.config.json` is skipped too: copy its `risk` section from the harness by hand.
 - `*.test.mjs` is not copied. The scripts' own tests run in this repo.
 
 ## npm scripts
@@ -57,7 +57,7 @@ devDependencies needed: `vitest`, `@playwright/test`, `dependency-cruiser`, `@st
 
 | File | What to change |
 | --- | --- |
-| `tc.config.json` | The folder that holds `qa.md`, the unit report path, the folders with tests, the e2e folder |
+| `tc.config.json` | The folder that holds `qa.md`, the unit report path, the folders with tests, the e2e folder. Under `risk`: `sensitive` (globs that make a PR `risk:high`, such as auth, payments, CI, dependencies), `low` (globs that alone make a PR `risk:low`, such as docs and tests), `maxLines` (above this many changed lines a PR moves up one grade). Keep `sensitive` in step with `CODEOWNERS` |
 | `.github/CODEOWNERS` | `@your-github-id` to a real account or team |
 | `.github/workflows/frontendGates.yml` | The paths in the mutation job (`src/utils`, `src/hooks`) |
 | `stryker.config.json` | The `mutate` targets |
@@ -84,6 +84,7 @@ Workflow files alone do not block a merge.
 - Turn on "Require review from Code Owners".
 - Wire your deploy system to send a `repository_dispatch` on a successful deploy (`event_type: stage-deployed`, `client_payload.url`, `client_payload.sha`). To block promotion on the e2e result, the deploy system also has to look up that run's conclusion.
 - Add one repository secret for `aiReview.yml`: `ANTHROPIC_API_KEY` (an API key) or `CLAUDE_CODE_OAUTH_TOKEN` (made with `claude setup-token`; usage counts against that person's Claude subscription, and the token expires). Set only one. Without either, the AI review fails on every PR, so delete `aiReview.yml` if you do not want it.
+- `risk.yml` creates the labels `risk:low`, `risk:medium` and `risk:high` itself on its first run.
 - Create the labels `leak:stage` and `leak:prod`. Put them on the PR that fixes a bug that leaked to the next stage, and fill in the Leak note in the PR template.
 
 ## Check after adopting
@@ -91,5 +92,6 @@ Workflow files alone do not block a merge.
 1. `npm run gates` passes.
 2. Add a TC row to `qa.md` with `Verify` set to `unit` and add no test. `npm run test && npm run check:tc` must fail with exit code 1.
 3. Open a PR, confirm the check names, and set them in branch protection.
+4. On that PR, confirm a `risk:` label appeared. Push a change to a `sensitive` path and confirm it turns into `risk:high`.
 
 Day-to-day operation is in [operating.md](operating.md).

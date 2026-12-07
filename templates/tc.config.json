@@ -4,5 +4,21 @@
   "unitReport": "reports/unit.json",
   "unitTestDirs": ["src"],
   "unitInputs": ["src", "test", "vitest.config.ts", "package.json"],
-  "e2eDir": "e2e"
+  "e2eDir": "e2e",
+  "risk": {
+    "sensitive": [
+      "src/**/auth/**",
+      "src/**/payment*/**",
+      "src/middleware.ts",
+      ".github/**",
+      "scripts/**",
+      "tc.config.json",
+      ".dependency-cruiser.cjs",
+      "package.json",
+      "package-lock.json",
+      "next.config.*"
+    ],
+    "low": ["docs/**", "e2e/**", "**/*.md", "**/*.test.ts", "**/*.test.tsx", "**/*.css", "**/*.svg", "**/*.png"],
+    "maxLines": 400
+  }
 }

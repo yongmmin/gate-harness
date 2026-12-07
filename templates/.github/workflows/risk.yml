@@ -1,0 +1,57 @@
+# Advisory. Puts one of risk:low, risk:medium, risk:high on the PR, from its changed paths and size. Do not make it a required check.
+# The grade says how much human attention the PR needs: high means a person reads the intent and design before merging.
+# The paths and the line limit are the `risk` section of tc.config.json; scripts/risk.mjs says how the grade is picked.
+# weekly.yml counts merged PRs and leaks by this label, which is the evidence for ever trusting risk:low with less review.
+name: Risk
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: risk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write # to set the label on the PR
+  issues: write # to create the three labels the first time
+
+jobs:
+  risk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # The script uses only Node built-in modules, so npm ci is not needed.
+      - name: Grade
+        id: risk
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          node scripts/prRisk.mjs "origin/$BASE_REF" > "$RUNNER_TEMP/risk.json"
+          grade=$(jq -r .grade "$RUNNER_TEMP/risk.json")
+          echo "grade=$grade" >> "$GITHUB_OUTPUT"
+          {
+            echo "Risk: **$grade**"
+            jq -r '.reasons[] | "- " + .' "$RUNNER_TEMP/risk.json"
+          } >> "$GITHUB_STEP_SUMMARY"
+      # A fork PR gets a read-only token, so it only gets the summary above.
+      - name: Label
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRADE: ${{ steps.risk.outputs.grade }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh label create risk:low --color 2da44e --description "Docs, tests or styles only" --force
+          gh label create risk:medium --color d4a72c --description "Behaviour or config changed" --force
+          gh label create risk:high --color cf222e --description "Sensitive paths or a large diff: a person reads intent and design" --force
+          others=$(printf 'risk:%s\n' low medium high | grep -vx "risk:$GRADE" | paste -sd, -)
+          gh pr edit "$PR" --add-label "risk:$GRADE" --remove-label "$others"
