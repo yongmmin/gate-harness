@@ -1,6 +1,6 @@
 ## What
 
-<!-- What changed and why -->
+<!-- What changed, and why it is needed now. The AI review checks the diff against this, so a change not listed here is a finding. -->
 
 ## TC
 
