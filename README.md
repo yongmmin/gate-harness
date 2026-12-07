@@ -190,7 +190,7 @@ The "touched TCs" that `verify.yml` looks at are: TCs whose ID is on an added li
 
 `risk.yml` labels every PR `risk:low`, `risk:medium` or `risk:high` from its changed paths and size alone, so the same diff always gets the same grade. The globs are the `risk` section of `tc.config.json`: a `sensitive` path (auth, payments, CI, dependencies, the gates themselves) makes it high, only docs, tests or styles make it low, anything else is medium, and a diff over `maxLines` moves up one grade. The grade says where a person should spend their reading time; it blocks nothing.
 
-`aiReview.yml` runs at the same time. Claude reads the diff with `anthropics/claude-code-action`, skips what the gates already catch, and posts inline comments plus one summary comment. It applies the team's rules in `REVIEW.md`, read from the base branch so a PR cannot rewrite the rules it is judged by. Its answer can differ from run to run, so it stays advisory.
+`aiReview.yml` runs at the same time. Claude reads the PR description and diff with `anthropics/claude-code-action`, skips what the gates already catch, and reviews in order: intent (does the diff do what the PR says, and only that), design, tests against their TCs, then lines. It is given the risk grade and the team's rules in `REVIEW.md`, read from the base branch so a PR cannot rewrite the rules it is judged by. It posts inline comments tagged `[blocking]`, `[suggestion]` or `[minor]`, and one summary that starts with a 🟢🟠🔴 table and, for a high-risk PR, the few things a person should read themselves. Its answer can differ from run to run, so it stays advisory.
 
 ### Rules live in the checking tool, not in documents
 
