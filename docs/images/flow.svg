@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+  <!-- Source of flow.png. Rebuild with: docs/images/render.sh -->
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Helvetica Neue', Arial, sans-serif; text-anchor: middle; }
+    .title { font-size: 19px; font-weight: 700; fill: #2a2a2a; text-anchor: start; }
+    .h { font-size: 14.5px; font-weight: 600; fill: #2a2a2a; }
+    .s { font-size: 12px; fill: #5a5a5a; }
+    .step { fill: #fff; stroke: #c4c1ba; stroke-width: 1.2; }
+    .none { fill: #fff; stroke: #a19d96; stroke-width: 1.2; stroke-dasharray: 5 4; }
+    .none-h { fill: #555; } .none-s { fill: #8a8780; }
+    .block { fill: #e3f3ed; stroke: #1f7a5a; stroke-width: 1.2; }
+    .block-h { fill: #0d5a41; } .block-s { fill: #1f7a5a; }
+    .report { fill: #f1eee8; stroke: #8f8b84; stroke-width: 1.2; }
+    .arrow { stroke: #8a8780; stroke-width: 1.2; fill: none; marker-end: url(#head); }
+    .legend { font-size: 12px; fill: #555; text-anchor: start; }
+  </style>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#8a8780" stroke-width="1.6"/>
+    </marker>
+  </defs>
+  <rect width="800" height="800" fill="#fff"/>
+  <text class="title" x="81" y="40">From local development to production</text>
+
+  <!-- 1 -->
+  <rect class="step" x="81" y="75" width="234" height="59" rx="7"/>
+  <text class="h" x="198" y="100">1. Local development</text>
+  <text class="s" x="198" y="120">run npm run gates</text>
+  <rect class="none" x="357" y="75" width="362" height="59" rx="7"/>
+  <text class="h none-h" x="538" y="100">No workflow runs</text>
+  <text class="s none-s" x="538" y="120">same checks, on your machine</text>
+  <path class="arrow" d="M315 104H355"/>
+  <path class="arrow" d="M198 134V157"/>
+
+  <!-- 2 -->
+  <rect class="step" x="81" y="160" width="234" height="59" rx="7"/>
+  <text class="h" x="198" y="185">2. Push a branch</text>
+  <text class="s" x="198" y="205">git push origin feat/x</text>
+  <rect class="none" x="357" y="160" width="362" height="59" rx="7"/>
+  <text class="h none-h" x="538" y="185">No workflow runs</text>
+  <text class="s none-s" x="538" y="205">nothing runs before a PR is open</text>
+  <path class="arrow" d="M315 189H355"/>
+  <path class="arrow" d="M198 219V242"/>
+
+  <!-- 3 -->
+  <rect class="step" x="81" y="245" width="234" height="127" rx="7"/>
+  <text class="h" x="198" y="304">3. Open a PR · push commits</text>
+  <text class="s" x="198" y="324">feat/x → main</text>
+  <rect class="block" x="357" y="245" width="362" height="59" rx="7"/>
+  <text class="h block-h" x="538" y="270">ci: static · test · build</text>
+  <text class="s block-s" x="538" y="290">any red check blocks the merge</text>
+  <rect class="report" x="357" y="313" width="362" height="59" rx="7"/>
+  <text class="h" x="538" y="338">risk · mutation · verify · AI review</text>
+  <text class="s" x="538" y="358">risk label and comments, never block</text>
+  <path class="arrow" d="M315 274H355"/>
+  <path class="arrow" d="M315 342H355"/>
+  <path class="arrow" d="M198 372V395"/>
+
+  <!-- 4 -->
+  <rect class="step" x="81" y="398" width="234" height="59" rx="7"/>
+  <text class="h" x="198" y="423">4. Approve + green → merge</text>
+  <text class="s" x="198" y="443">lands on main</text>
+  <rect class="block" x="357" y="398" width="362" height="59" rx="7"/>
+  <text class="h block-h" x="538" y="423">ci runs again</text>
+  <text class="s block-s" x="538" y="443">is the merged result broken?</text>
+  <path class="arrow" d="M315 427H355"/>
+  <path class="arrow" d="M198 457V480"/>
+
+  <!-- 5 -->
+  <rect class="step" x="81" y="483" width="234" height="59" rx="7"/>
+  <text class="h" x="198" y="508">5. Deploy to stage</text>
+  <text class="s" x="198" y="528">done by your deploy system</text>
+  <rect class="report" x="357" y="483" width="362" height="59" rx="7"/>
+  <text class="h" x="538" y="508">postDeploy</text>
+  <text class="s" x="538" y="528">full e2e on the stage server</text>
+  <path class="arrow" d="M315 512H355"/>
+  <path class="arrow" d="M198 542V565"/>
+
+  <!-- 6 -->
+  <rect class="step" x="81" y="568" width="234" height="59" rx="7"/>
+  <text class="h" x="198" y="593">6. Deploy to production</text>
+  <text class="s" x="198" y="613">a person decides from step 5</text>
+  <rect class="none" x="357" y="568" width="362" height="59" rx="7"/>
+  <text class="h none-h" x="538" y="593">No workflow runs</text>
+  <text class="s none-s" x="538" y="613">nothing checks production</text>
+  <path class="arrow" d="M315 597H355"/>
+
+  <!-- schedule -->
+  <rect class="step" x="81" y="670" width="234" height="59" rx="7"/>
+  <text class="h" x="198" y="695">Separately: nightly · weekly</text>
+  <text class="s" x="198" y="715">on a schedule</text>
+  <rect class="report" x="357" y="670" width="362" height="59" rx="7"/>
+  <text class="h" x="538" y="695">nightly · weekly</text>
+  <text class="s" x="538" y="715">issue on failure · weekly metrics</text>
+  <path class="arrow" d="M315 699H355"/>
+
+  <!-- legend -->
+  <rect class="block" x="81" y="760" width="15" height="15" rx="3"/>
+  <text class="legend" x="104" y="772">Blocks the merge</text>
+  <rect class="report" x="229" y="760" width="15" height="15" rx="3"/>
+  <text class="legend" x="252" y="772">Reports only</text>
+  <rect class="none" x="389" y="760" width="15" height="15" rx="3"/>
+  <text class="legend" x="412" y="772">Nothing runs</text>
+</svg>
