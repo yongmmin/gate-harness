@@ -60,6 +60,8 @@ jobs:
             RISK (computed from paths and size, not yours to change): ${{ steps.context.outputs.risk }}
 
             Review this pull request. The PR branch is already checked out. Read the PR description with `gh pr view` and the diff with `gh pr diff`.
+            Do not judge from the diff alone: open the changed files in full, and use Grep to find the code that calls what changed.
+            Duplicated logic and a layer reaching into another only show up outside the changed lines.
 
             CI already runs typecheck, lint, import rules (dependency-cruiser), unit tests, the TC check (check:tc) and the build.
             Do not report what those catch. Review in this order, because a PR with the wrong intent does not need its lines read:
@@ -89,4 +91,4 @@ jobs:
             If you found nothing worth fixing, keep the table and say so in one line.
           claude_args: |
             --model claude-opus-5-5
-            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --allowedTools "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
