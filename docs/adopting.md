@@ -27,7 +27,7 @@ cp -Rn "$HARNESS"/templates/. .
 ```
 
 - The first `cp` overwrites. The eight files in `scripts/` belong to the harness, and you run the same command again to upgrade. If you already have a file with one of those names, move it first.
-- The `-n` on the second `cp` does not overwrite existing files. Files you already had, such as `CODEOWNERS`, the PR template and `.gitattributes`, are skipped, so merge their contents by hand. When upgrading, `tc.config.json` is skipped too: copy its `risk` section from the harness by hand.
+- The `-n` on the second `cp` does not overwrite existing files. Files you already had, such as `CODEOWNERS`, the PR template, `.gitattributes` and `REVIEW.md`, are skipped, so merge their contents by hand. When upgrading, `tc.config.json` is skipped too: copy its `risk` section from the harness by hand.
 - `*.test.mjs` is not copied. The scripts' own tests run in this repo.
 
 ## npm scripts
@@ -58,6 +58,7 @@ devDependencies needed: `vitest`, `@playwright/test`, `dependency-cruiser`, `@st
 | File | What to change |
 | --- | --- |
 | `tc.config.json` | The folder that holds `qa.md`, the unit report path, the folders with tests, the e2e folder. Under `risk`: `sensitive` (globs that make a PR `risk:high`, such as auth, payments, CI, dependencies), `low` (globs that alone make a PR `risk:low`, such as docs and tests), `maxLines` (above this many changed lines a PR moves up one grade). Keep `sensitive` in step with `CODEOWNERS` |
+| `REVIEW.md` | Replace the example rule with your own, or leave the list empty. Rules come from Leak notes over time |
 | `.github/CODEOWNERS` | `@your-github-id` to a real account or team |
 | `.github/workflows/frontendGates.yml` | The paths in the mutation job (`src/utils`, `src/hooks`) |
 | `stryker.config.json` | The `mutate` targets |

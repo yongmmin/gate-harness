@@ -190,11 +190,11 @@ The "touched TCs" that `verify.yml` looks at are: TCs whose ID is on an added li
 
 `risk.yml` labels every PR `risk:low`, `risk:medium` or `risk:high` from its changed paths and size alone, so the same diff always gets the same grade. The globs are the `risk` section of `tc.config.json`: a `sensitive` path (auth, payments, CI, dependencies, the gates themselves) makes it high, only docs, tests or styles make it low, anything else is medium, and a diff over `maxLines` moves up one grade. The grade says where a person should spend their reading time; it blocks nothing.
 
-`aiReview.yml` runs at the same time. Claude reads the diff with `anthropics/claude-code-action`, skips what the gates already catch, and posts inline comments plus one summary comment. Its answer can differ from run to run, so it stays advisory.
+`aiReview.yml` runs at the same time. Claude reads the diff with `anthropics/claude-code-action`, skips what the gates already catch, and posts inline comments plus one summary comment. It applies the team's rules in `REVIEW.md`, read from the base branch so a PR cannot rewrite the rules it is judged by. Its answer can differ from run to run, so it stays advisory.
 
 ### Rules live in the checking tool, not in documents
 
-A rule written as a sentence gets broken by people and agents alike. For import rules, `.dependency-cruiser.cjs` is the source of truth. `templates/.dependency-cruiser.cjs` is an example that assumes a `src/app`, `components`, `hooks`, `utils` layout, so rewrite it to fit your repo.
+A rule written as a sentence gets broken by people and agents alike. For import rules, `.dependency-cruiser.cjs` is the source of truth. `REVIEW.md` holds only what a tool cannot check, such as "a date range includes both boundary days", and the AI review cites those rules by ID. `templates/.dependency-cruiser.cjs` is an example that assumes a `src/app`, `components`, `hooks`, `utils` layout, so rewrite it to fit your repo.
 
 | Rule | What it says |
 | --- | --- |
@@ -265,6 +265,7 @@ templates/                 Copied as-is to the root of the adopting repo
     CODEOWNERS             qa.md and high-risk paths need a named reviewer
     pull_request_template.md
   tc.config.json           The paths check:tc reads, and the risk globs
+  REVIEW.md                Review rules only reading can check. Read by aiReview.yml
   .dependency-cruiser.cjs  Example import rules
   stryker.config.json      Example mutation targets
   .gitattributes           Union merge for qa.md

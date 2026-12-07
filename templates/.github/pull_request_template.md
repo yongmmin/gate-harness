@@ -21,4 +21,4 @@
 - Caused by (PR # and its `risk:` label):
 - Should have been caught at:
 - Cause:
-- Action (which gate to fix):
+- Action (which gate to fix, or the `REVIEW.md` rule added when only reading can catch it):

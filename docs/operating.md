@@ -11,7 +11,7 @@ This document says what runs when, and what people do with the results.
 | Every PR | mutation in `ci.yml` | Mutation on changed source | Job summary. Blocks nothing |
 | Every PR | `verify.yml` | e2e for the touched TCs, on the mock app | One check. Blocks nothing |
 | Every PR | `risk.yml` | Grades the PR from changed paths and size | A `risk:low`, `risk:medium` or `risk:high` label. Blocks nothing |
-| Every PR | `aiReview.yml` | Claude reviews the diff for what only reading finds | Inline comments and one summary comment on the PR. Blocks nothing |
+| Every PR | `aiReview.yml` | Claude reviews the diff for what only reading finds, with the rules in `REVIEW.md` | Inline comments and one summary comment on the PR. Blocks nothing |
 | After deploy | `postDeploy.yml` | Full e2e against the deployed server | The run result. The basis for promotion |
 | Every night | `nightly.yml` | Full mutation, the same tests 5 times (flaky detection), TC comparison against real e2e results | A "Nightly failed" issue on failure |
 | Every Monday | `weekly.yml` | Aggregates the last 7 days of records | A comment on the "Weekly metrics" issue |
@@ -41,6 +41,8 @@ Definitions to know before reading the numbers:
 What is not measured: the number of tests, coverage, a rising mutation score. An agent can raise those numbers easily, so an improvement means nothing. The mutation score is used only as a floor.
 
 `leak:stage` and `leak:prod` are labels a person adds. Put them on the PR that fixes a bug that leaked to the next stage, and fill in the Leak note in the PR template (where it was found, which PR caused it and its risk label, where it should have been caught, which gate to fix). Without that one line, the metrics know the count and not the cause.
+
+When the answer to "should have been caught at" is review, and no tool can check it, the fix PR adds a rule to `REVIEW.md` with the fix PR as its `from`. From then on the AI review checks every PR against it. If a tool can check it, fix the tool instead.
 
 ### What these metrics cannot tell you
 

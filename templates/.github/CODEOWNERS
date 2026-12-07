@@ -2,6 +2,7 @@
 # This is only enforced once "Require review from Code Owners" is on in branch protection.
 # Replace @your-github-id with a real account or team.
 /docs/**/qa.md   @your-github-id
+/REVIEW.md       @your-github-id
 /src/utils/      @your-github-id
 /scripts/        @your-github-id
 /.github/        @your-github-id
