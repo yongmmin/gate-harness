@@ -4,6 +4,8 @@
 # really checks what its TC says. It is given the PR's risk grade (scripts/prRisk.mjs) and the team's rules (REVIEW.md).
 # Needs one repository secret: ANTHROPIC_API_KEY (an API key) or CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`,
 # billed to that person's Claude subscription). Set only one. PRs from forks are skipped, because they get no secrets.
+# A PR that changes this file gets no review: the action only runs a workflow identical to the default branch's copy,
+# and it reports success without posting. The change takes effect on the PRs opened after it merges.
 name: AI review
 
 on:
