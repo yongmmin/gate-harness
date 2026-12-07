@@ -80,6 +80,9 @@ jobs:
             For a problem on a specific line, use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`).
             Start each inline comment with its severity: [blocking] (a bug, data loss or a security problem), [suggestion] or [minor].
 
+            Write the summary and every inline comment in the language the PR description is written in: a Korean description gets Korean comments, an English one English.
+            Keep the table's column names, the tags, rule IDs, code and file names as they are.
+
             Post one summary with `gh pr comment`, starting with this table, one line of reason per row:
             | | Signal | Why |
             | Risk | the RISK grade above, as given | its reasons |
