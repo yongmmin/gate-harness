@@ -6,7 +6,8 @@
   ],
   "mutate": [
     "scripts/tcCoverage.mjs",
-    "scripts/metrics.mjs"
+    "scripts/metrics.mjs",
+    "scripts/risk.mjs"
   ],
   "coverageAnalysis": "perTest",
   "reporters": [

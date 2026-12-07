@@ -1,6 +1,8 @@
 // Pure functions for the weekly metrics. They take records read from GitHub and produce numbers and Markdown.
 // They measure how much of what each stage should have caught leaked to the next stage. Test counts and coverage are not measured.
 
+import { GRADES } from './risk.mjs';
+
 const HOUR = 3_600_000;
 
 const median = (values) => {
@@ -68,6 +70,8 @@ export const summarizeWeek = ({ since, until, pulls, ciRuns, verifyRuns, nightly
     changesRequested: merged.reduce((sum, pull) => sum + pull.changesRequested, 0),
     leakStage: merged.filter((pull) => hasLabel(pull, 'leak:stage')).map((pull) => pull.number),
     leakProd: merged.filter((pull) => hasLabel(pull, 'leak:prod')).map((pull) => pull.number),
+    // risk.yml labels. A PR merged before risk.yml was added, or from a fork, has none and is counted in none.
+    mergedByRisk: Object.fromEntries(GRADES.map((grade) => [grade, merged.filter((pull) => hasLabel(pull, `risk:${grade}`)).length])),
     ciFirstRuns: firstRunList.length,
     ciFirstRunFailures: firstRunList.filter(firstRunFailed).length,
     verifyRuns: verify.length,
@@ -101,6 +105,7 @@ export const toMarkdown = (summary, { since, until }) =>
     `| Advisory | verify duration (median) | ${number(summary.verifyMinutesMedian, ' min')} |`,
     `| Nightly | Failed nights | ${ratio(summary.nightlyFailures, summary.nightlyRuns)} |`,
     `| Overall | Merged PRs | ${summary.mergedPulls} |`,
+    `| Overall | Merged PRs by risk label (low / medium / high) | ${summary.mergedByRisk.low} / ${summary.mergedByRisk.medium} / ${summary.mergedByRisk.high} |`,
     `| Overall | PR opened → merged (median) | ${number(summary.leadTimeHoursMedian, ' h')} |`,
     `| Overall | Changes requested by reviewers | ${summary.changesRequested} |`,
     '',

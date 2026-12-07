@@ -39,7 +39,7 @@ Run this at the root of the repo you are adding it to. `HARNESS` is where you cl
 ```bash
 HARNESS=../gate-harness
 mkdir -p scripts
-cp "$HARNESS"/scripts/{checkTcCoverage,tcCoverage,changedTcIds,mutationSummary,metrics,weeklyMetrics}.mjs scripts/
+cp "$HARNESS"/scripts/{checkTcCoverage,tcCoverage,changedTcIds,mutationSummary,metrics,weeklyMetrics,risk,prRisk}.mjs scripts/
 cp -Rn "$HARNESS"/templates/. .
 ```
 
@@ -188,6 +188,8 @@ The number of tests, coverage and a rising mutation score are not measured. What
 
 The "touched TCs" that `verify.yml` looks at are: TCs whose ID is on an added line of the diff, TCs in changed test files, and TCs in the test file next to a changed source file (`x.ts` → `x.test.ts`). A PR that only changes files with no test next to them is missed, and at most 5 TCs are checked per PR.
 
+`risk.yml` labels every PR `risk:low`, `risk:medium` or `risk:high` from its changed paths and size alone, so the same diff always gets the same grade. The globs are the `risk` section of `tc.config.json`: a `sensitive` path (auth, payments, CI, dependencies, the gates themselves) makes it high, only docs, tests or styles make it low, anything else is medium, and a diff over `maxLines` moves up one grade. The grade says where a person should spend their reading time; it blocks nothing.
+
 `aiReview.yml` runs at the same time. Claude reads the diff with `anthropics/claude-code-action`, skips what the gates already catch, and posts inline comments plus one summary comment. Its answer can differ from run to run, so it stays advisory.
 
 ### Rules live in the checking tool, not in documents
@@ -244,6 +246,8 @@ scripts/                   The gates. Copied to scripts/ in the adopting repo
   changedTcIds.mjs         TCs the branch touched → a Playwright --grep pattern
   mutationSummary.mjs      Surviving mutant summary, score floor
   metrics.mjs              Pure functions for the weekly metrics
+  risk.mjs                 Pure functions for a PR's risk grade
+  prRisk.mjs               Grades the branch's diff → JSON (CLI)
   weeklyMetrics.mjs        Reads GitHub records, prints the weekly metrics, posts to an issue
   *.test.mjs               The scripts' own unit tests. Not copied
 templates/                 Copied as-is to the root of the adopting repo
@@ -252,6 +256,7 @@ templates/                 Copied as-is to the root of the adopting repo
       ci.yml               PR gates. Only calls frontendGates.yml
       frontendGates.yml    The gates themselves (reusable workflow)
       verify.yml           e2e for changed TCs on the mock app (advisory)
+      risk.yml             risk:low / medium / high label from paths and size (advisory)
       aiReview.yml         AI review of the PR diff as comments (advisory)
       postDeploy.yml       Full e2e after deploy (repository_dispatch)
       nightly.yml          Full mutation + flaky test detection
@@ -259,7 +264,7 @@ templates/                 Copied as-is to the root of the adopting repo
     actions/setup/         Node + npm ci
     CODEOWNERS             qa.md and high-risk paths need a named reviewer
     pull_request_template.md
-  tc.config.json           The paths check:tc reads
+  tc.config.json           The paths check:tc reads, and the risk globs
   .dependency-cruiser.cjs  Example import rules
   stryker.config.json      Example mutation targets
   .gitattributes           Union merge for qa.md
