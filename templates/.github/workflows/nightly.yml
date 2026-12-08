@@ -3,7 +3,8 @@ name: Nightly
 
 on:
   schedule:
-    - cron: '0 18 * * *' # UTC
+    # Off the hour: GitHub delays or drops scheduled runs at the start of each hour under load.
+    - cron: '23 18 * * *' # UTC
   workflow_dispatch:
 
 permissions:

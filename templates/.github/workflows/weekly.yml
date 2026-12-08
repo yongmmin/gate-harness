@@ -4,7 +4,8 @@ name: Weekly metrics
 
 on:
   schedule:
-    - cron: '0 0 * * 1' # Monday 00:00 UTC
+    # Off the hour: GitHub delays or drops scheduled runs at the start of each hour under load.
+    - cron: '23 0 * * 1' # Monday 00:23 UTC
   workflow_dispatch:
 
 permissions:
