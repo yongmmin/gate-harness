@@ -39,7 +39,7 @@ Run this at the root of the repo you are adding it to. `HARNESS` is where you cl
 ```bash
 HARNESS=../gate-harness
 mkdir -p scripts
-cp "$HARNESS"/scripts/{checkTcCoverage,tcCoverage,changedTcIds,mutationSummary,metrics,weeklyMetrics,risk,prRisk}.mjs scripts/
+cp "$HARNESS"/scripts/{checkTcCoverage,tcCoverage,mutationSummary,metrics,weeklyMetrics,risk,prRisk}.mjs scripts/
 cp -Rn "$HARNESS"/templates/. .
 ```
 
@@ -92,7 +92,7 @@ Fast, cheap checks come first. Slow, expensive ones come later.
 | --- | --- | --- |
 | TC | Misread requirements, missing cases | Code and tests pass together against the wrong standard |
 | Implement (local gates) | Types, lint, import rules, logic regressions, TCs with no test | The same failure shows up in the PR a few minutes later |
-| PR | The same checks in a clean environment, plus the build, tests that verify nothing, and the UI behaviour of changed TCs (mock) | It lands on the default branch and the PR that caused it gets hard to find |
+| PR | The same checks in a clean environment, plus the build, tests that verify nothing, and every e2e test (mock) | It lands on the default branch and the PR that caused it gets hard to find |
 | Deploy | Real API integration, environment differences, regressions across features | Users find it first |
 | Nightly | The full mutation run that does not fit the PR budget, flaky tests | The tests rot little by little |
 | Weekly | Which stage leaks problems to the next one | A weak gate stays weak |
@@ -167,7 +167,7 @@ The first version read source with regexes. Every review found another bypass, a
 | TC coverage | `npm run check:tc` | TCs with no test, IDs that are not in `qa.md` | blocking |
 | Build | `npm run build` | Build failures | blocking |
 | Mutation | `npm run test:mutation` | Tests that pass while verifying nothing | advisory. On a PR, only changed source and the source next to changed tests. Surviving mutants go to the job summary |
-| Changed-TC e2e | `verify.yml` | UI behaviour of the touched TCs, against the mock app | advisory |
+| e2e | `verify.yml` | UI behaviour of every TC with an e2e test, against the mock app | advisory |
 | AI review | `aiReview.yml` | What takes reading: tests that do not check what their TC says, missed edge cases, mocks that drifted from the real API | advisory. Comments on the PR |
 | Full e2e | `postDeploy.yml` | Every scenario against the deployed server | The basis for promotion. Wiring it to your deploy system is up to you |
 
@@ -186,7 +186,7 @@ The number of tests, coverage and a rising mutation score are not measured. What
 
 ## Advisory checks on a PR
 
-The "touched TCs" that `verify.yml` looks at are: TCs whose ID is on an added line of the diff, TCs in changed test files, and TCs in the test file next to a changed source file (`x.ts` → `x.test.ts`). A PR that only changes files with no test next to them is missed, and at most 5 TCs are checked per PR.
+`verify.yml` runs the whole e2e suite against the mock app on every PR, so a change that breaks a TC it did not touch shows up before merge, not the next night.
 
 `risk.yml` labels every PR `risk:low`, `risk:medium` or `risk:high` from its changed paths and size alone, so the same diff always gets the same grade. The globs are the `risk` section of `tc.config.json`: a `sensitive` path (auth, payments, CI, dependencies, the gates themselves) makes it high, only docs, tests or styles make it low, anything else is medium, and a diff over `maxLines` moves up one grade. The grade says where a person should spend their reading time; it blocks nothing.
 
@@ -243,7 +243,6 @@ Right after those additions the score was 98.22%, and later, once the scripts ha
 scripts/                   The gates. Copied to scripts/ in the adopting repo
   checkTcCoverage.mjs      Compares qa.md with the tests the runner reports (CLI)
   tcCoverage.mjs           The pure functions behind it
-  changedTcIds.mjs         TCs the branch touched → a Playwright --grep pattern
   mutationSummary.mjs      Surviving mutant summary, score floor
   metrics.mjs              Pure functions for the weekly metrics
   risk.mjs                 Pure functions for a PR's risk grade
@@ -255,7 +254,7 @@ templates/                 Copied as-is to the root of the adopting repo
     workflows/
       ci.yml               PR gates. Only calls frontendGates.yml
       frontendGates.yml    The gates themselves (reusable workflow)
-      verify.yml           e2e for changed TCs on the mock app (advisory)
+      verify.yml           every e2e test on the mock app (advisory)
       risk.yml             risk:low / medium / high label from paths and size (advisory)
       aiReview.yml         AI review of the PR diff as comments (advisory)
       postDeploy.yml       Full e2e after deploy (repository_dispatch)

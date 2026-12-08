@@ -22,11 +22,11 @@ Run this at the root of the repo you are adding it to. `HARNESS` is where you cl
 ```bash
 HARNESS=../gate-harness
 mkdir -p scripts
-cp "$HARNESS"/scripts/{checkTcCoverage,tcCoverage,changedTcIds,mutationSummary,metrics,weeklyMetrics,risk,prRisk}.mjs scripts/
+cp "$HARNESS"/scripts/{checkTcCoverage,tcCoverage,mutationSummary,metrics,weeklyMetrics,risk,prRisk}.mjs scripts/
 cp -Rn "$HARNESS"/templates/. .
 ```
 
-- The first `cp` overwrites. The eight files in `scripts/` belong to the harness, and you run the same command again to upgrade. If you already have a file with one of those names, move it first.
+- The first `cp` overwrites. The seven files in `scripts/` belong to the harness, and you run the same command again to upgrade (an upgrade from a version with `scripts/changedTcIds.mjs` also deletes that file). If you already have a file with one of those names, move it first.
 - The `-n` on the second `cp` does not overwrite existing files. Files you already had, such as `CODEOWNERS`, the PR template, `.gitattributes` and `REVIEW.md`, are skipped, so merge their contents by hand. When upgrading, `tc.config.json` is skipped too: copy its `risk` section from the harness by hand.
 - `*.test.mjs` is not copied. The scripts' own tests run in this repo.
 
@@ -67,7 +67,6 @@ devDependencies needed: `vitest`, `@playwright/test`, `dependency-cruiser`, `@st
 
 What is written into the scripts and cannot be changed through config:
 
-- `changedTcIds.mjs` only looks at changes under `src` and `e2e`.
 - `mutationSummary.mjs` reads `reports/mutation/mutation.json`.
 - `check:tc` only treats `*.test.ts`, `*.test.tsx` and `*.test.mjs` as unit test files.
 

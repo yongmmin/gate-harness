@@ -5,7 +5,6 @@ export const VERIFY_KINDS = ['unit', 'e2e', 'smoke', 'agent', 'manual'];
 // TC-{domain}-{feature-slug}: at least one slug segment must follow the domain.
 const TC_ID = 'TC-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)+';
 const BRACKETED_ID = new RegExp(`\\[(${TC_ID})\\]`, 'g');
-const BARE_ID = new RegExp(`\\b${TC_ID}\\b`, 'g');
 const VALID_ID = new RegExp(`^${TC_ID}$`);
 // A table row with a cell that holds nothing but a TC ID, in any column. Backticks or bold markers around it count too.
 const LONE_ID_CELL = new RegExp(`^[\`*]*${TC_ID}[\`*]*$`);
@@ -179,12 +178,6 @@ export const refsFromPlaywrightReport = (report, dir) => {
   return refs;
 };
 
-/**
- * Scans a test file's source for `[TC ID]`. Only changedTcIds uses it, to pick which TCs a file touches.
- * What counts as a TC's test is decided by the runner reports above, not by this function.
- * @returns {string[]}
- */
-export const scanSourceForTcIds = (source) => [...new Set(idsIn(source))];
 
 /**
  * @param {{ cases: { id: string, kinds: string[], file: string, line: number }[],
@@ -236,19 +229,3 @@ export const findCoverageErrors = ({ cases, unitRefs, e2eRefs }) => {
 
   return errors;
 };
-
-/**
- * Collects the TC IDs on added or changed lines of `git diff --unified=0` output, in order of first appearance.
- * @returns {string[]}
- */
-export const extractChangedTcIds = (diff) => {
-  const ids = new Set();
-  for (const line of diff.split(/\r?\n/)) {
-    if (!line.startsWith('+') || line.startsWith('+++')) continue;
-    for (const match of line.matchAll(BARE_ID)) ids.add(match[0]);
-  }
-  return [...ids];
-};
-
-/** A regex for Playwright `--grep`. An empty string when there are no IDs. */
-export const toGrepPattern = (ids) => (ids.length === 0 ? '' : `\\[(${ids.join('|')})\\]`);
