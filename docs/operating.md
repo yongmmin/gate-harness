@@ -9,7 +9,7 @@ This document says what runs when, and what people do with the results.
 | --- | --- | --- | --- |
 | Every PR | `ci.yml` | typecheck, lint, deps, unit, TC coverage, build | Required checks. Red means no merge |
 | Every PR | mutation in `ci.yml` | Mutation on changed source | Job summary. Blocks nothing |
-| Every PR | `verify.yml` | e2e for the touched TCs, on the mock app | One check. Blocks nothing |
+| Every PR | `verify.yml` | Every e2e test, on the mock app | One check. Blocks nothing |
 | Every PR | `risk.yml` | Grades the PR from changed paths and size | A `risk:low`, `risk:medium` or `risk:high` label. Blocks nothing |
 | Every PR | `aiReview.yml` | Claude reviews intent, design, tests and lines, with the risk grade and `REVIEW.md` | Inline comments and one summary comment with a 🟢🟠🔴 table. Blocks nothing |
 | After deploy | `postDeploy.yml` | Full e2e against the deployed server | The run result. The basis for promotion |
@@ -82,7 +82,7 @@ Add these when the metrics give a reason. The order is not fixed.
 | --- | --- |
 | Generate types from OpenAPI and check mock responses against them | The cause of `leak:stage` keeps being "the mock and the real API differ" |
 | Mutation as blocking | The surviving-mutant summary keeps finding real gaps, and false positives from equivalent mutants are few |
-| Run the full e2e on a PR when `test/` changes | Changes to mock handlers or fixture data are only caught after deploy |
+| Run only the e2e tests of the TCs a PR touched (an earlier `changedTcIds.mjs` did this, see git history) | `verify.yml` takes longer than about 5 minutes |
 | A nightly check for overlapping or contradictory TCs | `qa.md` has grown and the same behaviour has TCs under several IDs. It takes reading for meaning, so it needs an agent |
 | Linking production errors to issues | `leak:prod` is only ever found through user reports |
 | Auto-merge `risk:low` PRs once CI passes (GitHub's own auto-merge, so required checks still apply) | Several weeks of Leak notes where no leak was caused by a `risk:low` PR, and people already approve `risk:low` PRs without reading them |

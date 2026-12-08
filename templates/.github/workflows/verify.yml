@@ -1,7 +1,7 @@
-# Advisory. Runs only the e2e tests of the TCs this PR touched, on the mock app. Do not make it a required check.
-# For what "touched TCs" means and where it falls short, see the header of scripts/changedTcIds.mjs.
-# The same TCs are checked again on a real server by the full e2e in postDeploy.
-name: Verify (changed TCs on mock app)
+# Advisory. Runs the whole e2e suite on the mock app, so a PR also sees the TCs it did not touch break.
+# Do not make it a required check. The same tests run again on a real server in postDeploy.
+# shortcut: runs every e2e test on every PR; when the suite takes over ~5 minutes, select tests again (see docs/operating.md).
+name: Verify (e2e on mock app)
 
 on:
   pull_request:
@@ -22,26 +22,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: ./.github/actions/setup
-      - name: Find changed TCs
-        id: tc
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          pattern=$(node scripts/changedTcIds.mjs "origin/$BASE_REF" --max 5)
-          echo "pattern=$pattern" >> "$GITHUB_OUTPUT"
-          echo "Changed TC pattern: \`${pattern:-none}\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Install browser
-        if: steps.tc.outputs.pattern != ''
         run: npx playwright install --with-deps chromium
-      - name: e2e for changed TCs
-        if: steps.tc.outputs.pattern != ''
-        env:
-          TC_PATTERN: ${{ steps.tc.outputs.pattern }}
-        # A PR that only changed TCs with no e2e test (unit-only TCs) has nothing to run, so it passes.
-        run: npx playwright test --grep "$TC_PATTERN" --pass-with-no-tests
+      - name: e2e
+        run: npx playwright test
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

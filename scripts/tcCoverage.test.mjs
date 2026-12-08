@@ -2,14 +2,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  extractChangedTcIds,
   findCoverageErrors,
   parseQaMarkdown,
   parseVerify,
   refsFromPlaywrightReport,
   refsFromVitestReport,
-  scanSourceForTcIds,
-  toGrepPattern,
 } from './tcCoverage.mjs';
 
 const qa = (rows) =>
@@ -280,12 +277,6 @@ describe('refsFromPlaywrightReport', () => {
   });
 });
 
-describe('scanSourceForTcIds', () => {
-  it('returns each bracketed id once, in first-seen order', () => {
-    expect(scanSourceForTcIds("it('[TC-a-two] x')\nit('[TC-a-one] y')\nit('[TC-a-two] z')\nTC-a-three")).toEqual(['TC-a-two', 'TC-a-one']);
-  });
-});
-
 describe('findCoverageErrors', () => {
   const tc = (id, kinds, line = 1) => ({ id, kinds, file: 'qa.md', line });
   const ref = (id, smoke = false) => ({ id, smoke, skipped: false, file: 't.ts', title: `[${id}] x` });
@@ -341,45 +332,5 @@ describe('findCoverageErrors', () => {
       't.ts TC-a-gone: the ID in the test title is not in qa.md ("[TC-a-gone] x")',
       't.ts TC-a-typo: the ID in the test title is not in qa.md ("[TC-a-typo] x")',
     ]);
-  });
-});
-
-describe('extractChangedTcIds', () => {
-  it('collects ids from added lines only, deduplicated in first-seen order', () => {
-    const diff = [
-      'diff --git a/docs/a/qa.md b/docs/a/qa.md',
-      '--- a/docs/a/qa.md',
-      '+++ b/docs/a/TC-not-a-change.md',
-      '+// see RFC TC-39 for background',
-      '@@ -3 +3 @@',
-      '-| TC-a-removed | old | unit | - |',
-      '+| TC-a-two | new | unit, e2e | - |',
-      "+it('[TC-a-one] added test', () => {})",
-      "+it('[TC-a-two] another', () => {})",
-      ' | TC-a-context | untouched | unit | - |',
-    ].join('\r\n');
-    expect(extractChangedTcIds(diff)).toEqual(['TC-a-two', 'TC-a-one']);
-  });
-
-  it('reads LF diffs line by line', () => {
-    expect(extractChangedTcIds('-| TC-a-removed |\n+| TC-a-added |')).toEqual(['TC-a-added']);
-  });
-
-  it('returns nothing for an empty diff', () => {
-    expect(extractChangedTcIds('')).toEqual([]);
-  });
-});
-
-describe('toGrepPattern', () => {
-  it('builds an alternation that matches only the bracketed ids', () => {
-    const pattern = new RegExp(toGrepPattern(['TC-a-one', 'TC-a-two']));
-    expect(toGrepPattern(['TC-a-one', 'TC-a-two'])).toBe('\\[(TC-a-one|TC-a-two)\\]');
-    expect(pattern.test('[TC-a-two] x')).toBe(true);
-    expect(pattern.test('[TC-a-one-more] x')).toBe(false);
-    expect(pattern.test('TC-a-one x')).toBe(false);
-  });
-
-  it('is empty when there are no ids, so the caller can skip the run', () => {
-    expect(toGrepPattern([])).toBe('');
   });
 });
