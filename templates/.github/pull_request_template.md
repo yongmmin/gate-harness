@@ -1,6 +1,6 @@
 ## What
 
-<!-- What changed, and why it is needed now. The AI review checks the diff against this, so a change not listed here is a finding. -->
+<!-- Why this change is needed now and what it changes, in three lines at most. Not a list of files or how it is built: the diff shows that. The AI review checks the diff against this, so a change not listed here is a finding. -->
 
 ## TC
 
@@ -8,10 +8,9 @@
 
 - 
 
-## Verification
+## Not verified
 
-- [ ] `npm run gates` passes
-- [ ] If the UI changed, the changed TCs were checked by hand in `dev:mock` (paste the result below)
+<!-- What neither CI nor you checked, such as UI seen only in tests and never in `dev:mock`. Leave it empty when there is nothing. CI results are already on the PR: do not repeat them. -->
 
 ## Leak note
 

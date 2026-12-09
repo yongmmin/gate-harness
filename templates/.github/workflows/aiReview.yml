@@ -1,4 +1,4 @@
-# Advisory. An AI agent (Claude) reviews the PR diff and leaves comments on the PR. Do not make it a required check.
+# Advisory. An AI agent (Claude) reviews the PR and leaves one short comment, replaced on each push. Do not make it a required check.
 # It runs at the same time as verify.yml. The gates answer what must come out the same every time;
 # this review covers what you have to read to know: whether the diff does what the PR says, design, and whether a test
 # really checks what its TC says. It is given the PR's risk grade (scripts/prRisk.mjs) and the team's rules (REVIEW.md).
@@ -79,21 +79,31 @@ jobs:
             ${{ steps.context.outputs.rules }}
             </rules>
 
-            For a problem on a specific line, use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`).
-            Start each inline comment with its severity: [blocking] (a bug, data loss or a security problem), [suggestion] or [minor].
+            The reader must take in the visible part (everything outside <details>) in 30 seconds, about ten lines. If reading it takes longer than reviewing the code, it has failed.
+            No praise, nothing about what is fine, nothing said twice.
 
-            Write the summary and every inline comment in the language the PR description is written in: a Korean description gets Korean comments, an English one English.
-            Keep the table's column names, the tags, rule IDs, code and file names as they are.
+            Write the whole review as ONE comment, in the language the PR description is written in: a Korean description gets Korean, an English one English.
+            Keep the table's column names, the tags, rule IDs, code and file names as they are. Use this layout:
 
-            Post one summary with `gh pr comment`, starting with this table, one line of reason per row:
             | | Signal | Why |
-            | Risk | the RISK grade above, as given | its reasons |
+            | --- | --- | --- |
+            | Risk | the RISK grade above, as given | is what made it this grade actually dangerous in this PR, and why, in one clause |
             | Intent | 🟢 / 🟠 / 🔴 | |
-            | Design | 🟢 / 🟠 / 🔴 | |
+            | Design | 🟢 / 🟠 / 🔴 | does it follow the structure and conventions the repo already has (layers, naming, the pattern of the neighbouring feature, CLAUDE.md) |
             | Tests | 🟢 / 🟠 / 🔴 | |
-            🔴 means do not merge as it is, 🟠 means worth fixing, 🟢 means nothing found.
-            If RISK is high, end with "For the human reviewer:" and the one to three things in this PR a person should read themselves.
-            If you found nothing worth fixing, keep the table and say so in one line.
+
+            🔴 means do not merge as it is, 🟠 means worth fixing, 🟢 means nothing found. "Why" is ten words at most, and "—" for 🟢.
+
+            Then the findings, at most three, the most severe first, numbered:
+            1. [blocking] or [suggestion], then `path:line`, then one sentence: what is wrong and how to fix it.
+               Put any evidence (traces, calculations, alternatives) right after it inside <details><summary>…</summary>…</details>, with the summary label in the PR's language.
+            [blocking] is a bug, data loss or a security problem. Leave out small points such as naming or a redundant call.
+
+            If RISK is high, end with "For the human reviewer:" and at most two one-line decisions only a person can make (product behaviour, a dependency, a trade-off) that the findings do not already raise. Leave it out when there are none.
+            If you found nothing worth fixing, keep the table and write one line saying so.
+
+            Post it with `gh pr comment <PR NUMBER> --edit-last --create-if-none --body-file <file>`, so a new push replaces your earlier review instead of adding another.
+            Post nothing else: no inline comments, no second comment.
           claude_args: |
             --model claude-opus-5-5
-            --allowedTools "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --allowedTools "Read,Glob,Grep,Write,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
