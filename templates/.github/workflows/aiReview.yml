@@ -64,6 +64,7 @@ jobs:
             Review this pull request. The PR branch is already checked out. Read the PR description with `gh pr view` and the diff with `gh pr diff`.
             Do not judge from the diff alone: open the changed files in full, and use Grep to find the code that calls what changed.
             Duplicated logic and a layer reaching into another only show up outside the changed lines.
+            Before judging design, read the repo's written conventions: CLAUDE.md and AGENTS.md at the root and in the folders of the changed files, whichever exist.
 
             CI already runs typecheck, lint, import rules (dependency-cruiser), unit tests, the TC check (check:tc) and the build.
             Do not report what those catch. Review in this order, because a PR with the wrong intent does not need its lines read:
@@ -89,7 +90,7 @@ jobs:
             | --- | --- | --- |
             | Risk | the RISK grade above, as given | is what made it this grade actually dangerous in this PR, and why, in one clause |
             | Intent | 🟢 / 🟠 / 🔴 | |
-            | Design | 🟢 / 🟠 / 🔴 | does it follow the structure and conventions the repo already has (layers, naming, the pattern of the neighbouring feature, CLAUDE.md) |
+            | Design | 🟢 / 🟠 / 🔴 | does it follow the structure and conventions the repo already has (layers, naming, the pattern of the neighbouring feature, CLAUDE.md or AGENTS.md) |
             | Tests | 🟢 / 🟠 / 🔴 | |
 
             🔴 means do not merge as it is, 🟠 means worth fixing, 🟢 means nothing found. "Why" is ten words at most, and "—" for 🟢.
