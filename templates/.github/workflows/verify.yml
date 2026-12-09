@@ -1,6 +1,6 @@
 # Advisory. Runs the whole e2e suite on the mock app, so a PR also sees the TCs it did not touch break.
 # Do not make it a required check. The same tests run again on a real server in postDeploy.
-# shortcut: runs every e2e test on every PR; when the suite takes over ~5 minutes, select tests again (see docs/operating.md).
+# shortcut: runs every e2e test on every PR; when the suite takes over ~5 minutes, run only the TCs the PR touched (gate-harness had scripts/changedTcIds.mjs for this).
 name: Verify (e2e on mock app)
 
 on:
