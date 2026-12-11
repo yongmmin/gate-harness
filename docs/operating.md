@@ -11,10 +11,12 @@ This document says what runs when, and what people do with the results.
 | Every PR | mutation in `ci.yml` | Mutation on changed source | Job summary. Blocks nothing |
 | Every PR | `verify.yml` | Every e2e test, on the mock app | One check. Blocks nothing |
 | Every PR | `risk.yml` | Grades the PR from changed paths and size | A `risk:low`, `risk:medium` or `risk:high` label. Blocks nothing |
-| Every PR | `aiReview.yml` | Claude reviews intent, design, tests and lines, with the risk grade and `REVIEW.md` | Inline comments and one summary comment with a 🟢🟠🔴 table. Blocks nothing |
+| Every PR | `aiReview.yml` | Claude reviews intent, design, tests and lines, with the risk grade and `REVIEW.md` | One comment: the risk grade and its reasons on top, then a 🟢🟠🔴 signal line and at most three findings. Blocks nothing |
 | After deploy | `postDeploy.yml` | Full e2e against the deployed server | The run result. The basis for promotion |
 | Every night | `nightly.yml` | Full mutation, the same tests 5 times (flaky detection), TC comparison against real e2e results | A "Nightly failed" issue on failure |
 | Every Monday | `weekly.yml` | Aggregates the last 7 days of records | A comment on the "Weekly metrics" issue |
+
+That comment replaces itself on every push, and both its parts link to `docs/review-signals.md` in the adopting repo ([templates/docs/review-signals.md](../templates/docs/review-signals.md) here). That page says how each part is made and what the author and reviewer do with a risk grade, 🔴, 🟠 and "For the human reviewer".
 
 ## What the weekly metrics measure
 
