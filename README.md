@@ -190,7 +190,7 @@ The number of tests, coverage and a rising mutation score are not measured. What
 
 `risk.yml` labels every PR `risk:low`, `risk:medium` or `risk:high` from its changed paths and size alone, so the same diff always gets the same grade. The globs are the `risk` section of `tc.config.json`: a `sensitive` path (auth, payments, CI, dependencies, the gates themselves) makes it high, only docs, tests or styles make it low, anything else is medium, and a diff over `maxLines` moves up one grade. The grade says where a person should spend their reading time; it blocks nothing.
 
-`aiReview.yml` runs at the same time. Claude reads the PR description and diff with `anthropics/claude-code-action`, skips what the gates already catch, and reviews in order: intent (does the diff do what the PR says, and only that), design, tests against their TCs, then lines. It reads the repo's `CLAUDE.md` or `AGENTS.md` before judging design, and it is given the risk grade and the team's rules in `REVIEW.md`, read from the base branch so a PR cannot rewrite the rules it is judged by. It posts one comment of about ten visible lines, replaced on each push: a table that says whether the risky paths are really risky and whether the PR follows the repo's design and conventions, at most three one-sentence findings tagged `[blocking]` or `[suggestion]` with the evidence folded away, and, for a high-risk PR, the decisions only a person can make. It writes in the language of the PR description. Its answer can differ from run to run, so it stays advisory.
+`aiReview.yml` runs at the same time. Claude reads the PR description and diff with `anthropics/claude-code-action`, skips what the gates already catch, and reviews in order: intent (does the diff do what the PR says, and only that), design, tests against their TCs, then lines. It reads the repo's `CLAUDE.md` or `AGENTS.md` before judging design, and it is given the risk grade and the team's rules in `REVIEW.md`, read from the base branch so a PR cannot rewrite the rules it is judged by. It posts one comment, replaced on each push. On top is the risk grade with its reasons, printed by the workflow as the script gave it, not by Claude. Below is the review, about ten visible lines: a 🟢🟠🔴 line for intent, design and tests, at most three findings written as `` 🟠 `path:line` → what is wrong; how to fix it `` with the evidence folded away, and, for a high-risk PR, where the risk really is and the decisions only a person can make. It writes in the language of the PR description. Its answer can differ from run to run, so it stays advisory. Both parts link to `docs/review-signals.md`, copied into the adopting repo, which says how each is made and what to do with it.
 
 ### Rules live in the checking tool, not in documents
 
@@ -256,7 +256,7 @@ templates/                 Copied as-is to the root of the adopting repo
       frontendGates.yml    The gates themselves (reusable workflow)
       verify.yml           every e2e test on the mock app (advisory)
       risk.yml             risk:low / medium / high label from paths and size (advisory)
-      aiReview.yml         AI review of the PR diff as comments (advisory)
+      aiReview.yml         One PR comment: risk grade, then the AI review (advisory)
       postDeploy.yml       Full e2e after deploy (repository_dispatch)
       nightly.yml          Full mutation + flaky test detection
       weekly.yml           Weekly metrics as an issue comment
@@ -269,6 +269,7 @@ templates/                 Copied as-is to the root of the adopting repo
   stryker.config.json      Example mutation targets
   .gitattributes           Union merge for qa.md
   docs/qa.example.md       Example of the TC table format
+  docs/review-signals.md   How to read the risk and AI review parts of the PR comment
 docs/
   adopting.md              How to add it to an existing repo
   operating.md             The weekly loop, when to add or promote a gate, candidates for later

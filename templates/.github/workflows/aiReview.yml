@@ -1,11 +1,12 @@
-# Advisory. An AI agent (Claude) reviews the PR and leaves one short comment, replaced on each push. Do not make it a required check.
+# Advisory. Posts one comment on the PR, replaced on each push: the risk grade on top, then a short review by an AI agent (Claude).
+# Do not make it a required check. The risk part is the script's output as is; docs/review-signals.md explains both parts and is linked from each.
 # It runs at the same time as verify.yml. The gates answer what must come out the same every time;
 # this review covers what you have to read to know: whether the diff does what the PR says, design, and whether a test
 # really checks what its TC says. It is given the PR's risk grade (scripts/prRisk.mjs) and the team's rules (REVIEW.md).
 # Needs one repository secret: ANTHROPIC_API_KEY (an API key) or CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`,
 # billed to that person's Claude subscription). Set only one. PRs from forks are skipped, because they get no secrets.
 # A PR that changes this file gets no review: the action only runs a workflow identical to the default branch's copy,
-# and it reports success without posting. The change takes effect on the PRs opened after it merges.
+# so its comment carries the risk part and a line saying the review did not run. The change takes effect on the PRs opened after it merges.
 name: AI review
 
 on:
@@ -19,7 +20,7 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: write # to post review comments
+  pull-requests: write # to post the comment
   id-token: write # the action exchanges the GitHub OIDC token for its own GitHub token
 
 jobs:
@@ -41,8 +42,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          # The review still runs if grading fails; the summary then shows why.
-          risk=$(node scripts/prRisk.mjs "origin/$BASE_REF") || risk='unknown: prRisk.mjs failed, see the workflow log'
+          # A file the PR itself adds under this name must never be posted as the review.
+          rm -f ai-review.md
+          # The review still runs if grading fails; the comment then shows why.
+          node scripts/prRisk.mjs "origin/$BASE_REF" > "$RUNNER_TEMP/risk.json" ||
+            echo '{"grade":"unknown","reasons":["scripts/prRisk.mjs failed, see the workflow log"]}' > "$RUNNER_TEMP/risk.json"
+          risk=$(cat "$RUNNER_TEMP/risk.json")
           eof="EOF_$(openssl rand -hex 8)"
           {
             echo "risk=$risk"
@@ -59,7 +64,9 @@ jobs:
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
-            RISK (computed from paths and size, not yours to change): ${{ steps.context.outputs.risk }}
+            RISK (computed from paths and size; the workflow prints it above your review, so do not change or repeat it): ${{ steps.context.outputs.risk }}
+            HOW-TO LINK: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.base_ref }}/docs/review-signals.md#ai-review
+            RULES LINK: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.base_ref }}/REVIEW.md
 
             Review this pull request. The PR branch is already checked out. Read the PR description with `gh pr view` and the diff with `gh pr diff`.
             Do not judge from the diff alone: open the changed files in full, and use Grep to find the code that calls what changed.
@@ -69,7 +76,8 @@ jobs:
             CI already runs typecheck, lint, import rules (dependency-cruiser), unit tests, the TC check (check:tc) and the build.
             Do not report what those catch. Review in this order, because a PR with the wrong intent does not need its lines read:
             1. Intent: does the diff do what the "What" section says, and only that? Is it needed now? Changes the description does not mention are findings.
-            2. Design: a fix applied where the symptom shows instead of where the cause is, a second copy of logic that already exists, a layer reaching into another.
+            2. Design: a fix applied where the symptom shows instead of where the cause is, a second copy of logic that already exists, a layer reaching into another,
+               code that ignores the structure the repo already has (layers, naming, the pattern of the neighbouring feature, CLAUDE.md or AGENTS.md).
             3. Tests: does each test check the behaviour its TC in docs/**/qa.md describes (no assertion, wrong assertion, a missing boundary case)?
                Was a TC row added or changed without the behaviour or test changing with it, or the other way round?
             4. Lines: wrong conditions, missed edge cases, error handling that loses data, mock data under test/ that no longer matches the real API, security problems.
@@ -84,27 +92,67 @@ jobs:
             No praise, nothing about what is fine, nothing said twice.
 
             Write the whole review as ONE comment, in the language the PR description is written in: a Korean description gets Korean, an English one English.
-            Keep the table's column names, the tags, rule IDs, code and file names as they are. Use this layout:
+            Keep the heading, the signal names, rule IDs, code and file names as they are, in English.
+            Write notes, not sentences: no greeting, no "please", no polite endings. In Korean, end each note with a noun or a plain verb stem,
+            and put no space between a code span and the particle that follows it.
+            Use exactly this layout, with the two links filled in:
 
-            | | Signal | Why |
-            | --- | --- | --- |
-            | Risk | the RISK grade above, as given | is what made it this grade actually dangerous in this PR, and why, in one clause |
-            | Intent | 🟢 / 🟠 / 🔴 | |
-            | Design | 🟢 / 🟠 / 🔴 | does it follow the structure and conventions the repo already has (layers, naming, the pattern of the neighbouring feature, CLAUDE.md or AGENTS.md) |
-            | Tests | 🟢 / 🟠 / 🔴 | |
+            ### AI review
+            Intent 🟢 · Design 🟠 · Tests 🟢
+            <sub>Claude · advisory, blocks nothing · [how to read this](HOW-TO LINK) · [review rules](RULES LINK)</sub>
 
-            🔴 means do not merge as it is, 🟠 means worth fixing, 🟢 means nothing found. "Why" is ten words at most, and "—" for 🟢.
+            - 🔴 `path:line` → what is wrong; how to fix it
+            - 🟠 `path:line` → what is wrong; how to fix it
 
-            Then the findings, at most three, the most severe first, numbered:
-            1. [blocking] or [suggestion], then `path:line`, then one sentence: what is wrong and how to fix it.
-               Put any evidence (traces, calculations, alternatives) right after it inside <details><summary>…</summary>…</details>, with the summary label in the PR's language.
-            [blocking] is a bug, data loss or a security problem. Leave out small points such as naming or a redundant call.
+            The signals: 🔴 do not merge as it is, 🟠 worth fixing, 🟢 nothing found.
+            Findings: at most three, the most severe first, one line each of about twenty words after the arrow.
+            🔴 is a bug, data loss or a security problem; 🟠 is anything else worth fixing. Leave out small points such as naming or a redundant call.
+            A finding that applies a rule starts right after the arrow with the rule ID, such as [R-order-date-inclusive].
+            Evidence (traces, calculations, alternatives) goes under its finding, indented two spaces after a blank line,
+            inside <details><summary>…</summary>…</details>, with the summary label in the PR's language.
 
-            If RISK is high, end with "For the human reviewer:" and at most two one-line decisions only a person can make (product behaviour, a dependency, a trade-off) that the findings do not already raise. Leave it out when there are none.
-            If you found nothing worth fixing, keep the table and write one line saying so.
+            If RISK is high, end with a line "**For the human reviewer**" and at most three bullets: first, in one clause, where the risk in this PR
+            really is (or that the grade only came from a path or the size); then at most two decisions only a person can make
+            (product behaviour, a dependency, a trade-off) that the findings do not already raise. Leave it out when RISK is not high.
+            If you found nothing worth fixing, keep the heading, the signal line and the links line, and write one line saying so.
 
-            Post it with `gh pr comment <PR NUMBER> --edit-last --create-if-none --body-file <file>`, so a new push replaces your earlier review instead of adding another.
-            Post nothing else: no inline comments, no second comment.
+            Write it with the Write tool to ai-review.md at the repository root, and do nothing else with it.
+            The workflow posts it under the risk grade in one comment. Do not post anything to the PR yourself.
           claude_args: |
             --model claude-opus-5-5
-            --allowedTools "Read,Glob,Grep,Write,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --allowedTools "Read,Glob,Grep,Write,Bash(gh pr diff:*),Bash(gh pr view:*)"
+      # Runs even when the review failed, so the risk grade still shows. A fork PR gets a read-only token and no comment.
+      - name: Post
+        if: always() && steps.context.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          DOC: ${{ github.server_url }}/${{ github.repository }}/blob/${{ github.base_ref }}/docs/review-signals.md
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          body="$RUNNER_TEMP/comment.md"
+          {
+            echo '<!-- aiReview.yml -->'
+            echo "### Risk: $(jq -r .grade "$RUNNER_TEMP/risk.json")"
+            echo "<sub>From changed paths and size only, no AI. Says how closely a person reads this PR · [how it is graded]($DOC#risk)</sub>"
+            echo
+            jq -r '.reasons[] | "- " + .' "$RUNNER_TEMP/risk.json"
+            echo
+            echo '---'
+            echo
+            if [ -s ai-review.md ]; then
+              cat ai-review.md
+            else
+              echo '### AI review'
+              echo "Did not run or wrote nothing: see the [workflow log]($RUN_URL)."
+            fi
+          } > "$body"
+          # The marker and the author find this workflow's earlier comment, so a push edits it instead of adding another.
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- aiReview.yml -->"))) | .id' | tail -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$body" > /dev/null
+          else
+            gh pr comment "$PR" --body-file "$body"
+          fi
